@@ -11,23 +11,21 @@ trendova te analizu po proizvodu, kupcu i vremenskom periodu, ovisno o izvoru po
 
 ## Trenutni status
 
-Inicijalna struktura repozitorija (`chore: initialize project repository`).
-Dodani su dokumentacija, pravila ignoriranja lokalnih datoteka i direktoriji
-za budući razvoj. Dodano je i lokalno Docker Compose okruženje za PostgreSQL;
-SQL modeli, podaci i dashboardi još nisu implementirani.
+Repozitorij sadrži lokalno Docker Compose okruženje za PostgreSQL,
+[testni skup podataka o prodaji](docs/samples-data.md) i dbt Core projekt.
+Sljedeća faza obuhvata učitavanje podataka, izradu SQL modela i provjere kvaliteta.
 
-## Predložene tehnologije
+## Tehnologije
 
 | Namjena | Alat | Status |
 | --- | --- | --- |
-| Transformacije i provjere podataka | dbt Core ili SQLMesh | Tim bira jedan alat |
+| Transformacije i provjere podataka | dbt Core + dbt-postgres | Projekt i profil su konfigurirani |
 | Vizualizacija i izvještaji | Apache Superset | Predložen opisom zadatka |
 | Izvještajna baza | PostgreSQL 16 | Konfigurirano Docker Compose okruženje |
 | Verzije koda i suradnja | Git i GitHub | Repozitorij je postavljen |
 
-Aktualne napomene za 2026. godinu i službeni izvori nalaze se u
-[tehnološkim smjernicama](docs/technology.md). Ovaj commit ne instalira pakete
-niti propisuje neprovjerene kombinacije verzija.
+Detalji o odabiru i verzijama alata nalaze se u
+[tehnološkim smjernicama](docs/technology.md).
 
 ## Planirani tok podataka
 
@@ -60,13 +58,17 @@ EP2627-Tim5/
 │   └── samples/             # Mali sintetički ili anonimizirani primjeri
 ├── docs/
 │   ├── kpis.md              # Početne definicije pokazatelja
+│   ├── samples-data.md      # Opis testnih podataka o prodaji
 │   └── technology.md        # Odabir alata i upravljanje verzijama
 ├── .env.example             # Primjer konfiguracije bez stvarnih lozinki
+├── dbt_project.yml          # Konfiguracija dbt Core projekta
 ├── docker-compose.yml       # Lokalni PostgreSQL servis
 ├── models/
 │   ├── staging/
 │   ├── intermediate/
 │   └── marts/
+├── profiles.yml.example     # Predložak PostgreSQL profila za dbt
+├── requirements.txt         # Verzije dbt Core-a i PostgreSQL adaptera
 ├── scripts/                 # Buduće skripte za učitavanje i pomoćne zadatke
 ├── superset/
 │   ├── dashboards/          # Budući izvozi dashboarda
@@ -78,13 +80,11 @@ EP2627-Tim5/
 └── README.md
 ```
 
-Datoteke `.gitkeep` čuvaju prazne direktorije u Gitu. Struktura je početna
-organizacija koda; konfiguracija transformacijskog alata dodat će se u sljedećoj
-fazi nakon izbora dbt Core-a ili SQLMesh-a.
+Datoteke `.gitkeep` čuvaju prazne direktorije u Gitu.
 
 ## Preuzimanje projekta
 
-Potreban je Git i Docker Desktop/Docker Engine. U terminalu pokrenuti:
+Potreban je Git, Docker s dodatkom Compose i Python 3.10 ili noviji.
 
 ```sh
 git clone https://github.com/University-of-Zenica/EP2627-Tim5.git
@@ -94,12 +94,23 @@ git status
 
 ## Lokalna PostgreSQL baza
 
-Kopirati primjer konfiguracije i po potrebi izmijeniti lozinku:
+Ako `.env` još ne postoji, kopirati `.env.example` u `.env`.
+
+```powershell
+# PowerShell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
 
 ```sh
-cp .env.example .env
-docker compose up -d postgres
-docker compose ps
+# Bash
+if [ ! -f .env ]; then cp .env.example .env; fi
+```
+
+Postaviti lokalnu lozinku u `.env` prije prvog pokretanja baze. Iz korijena
+repozitorija pokrenuti PostgreSQL i pričekati da servis bude spreman.
+
+```sh
+docker compose up -d --wait postgres
 ```
 
 Compose koristi PostgreSQL 16.6 na baznom sučelju i čuva podatke u imenovanom
@@ -122,6 +133,40 @@ docker compose down
 Naredba `docker compose down -v` briše podatke iz baze i mora se koristiti
 samo kada se sigurno želi ponovo izgraditi lokalna baza od nule.
 
+## Lokalni dbt Core
+
+Iz korijena repozitorija instalirati ovisnosti u virtualno okruženje i kopirati
+predložak profila ako `profiles.yml` još ne postoji.
+
+**Windows (PowerShell)**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path profiles.yml)) { Copy-Item profiles.yml.example profiles.yml }
+.\.venv\Scripts\dbt.exe parse --profiles-dir .
+.\.venv\Scripts\dbt.exe debug --profiles-dir .
+```
+
+**Linux/macOS (Bash)**
+
+```sh
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+if [ ! -f profiles.yml ]; then cp profiles.yml.example profiles.yml; fi
+./.venv/bin/dbt parse --profiles-dir .
+./.venv/bin/dbt debug --profiles-dir .
+```
+
+dbt koristi `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` i `POSTGRES_PORT`
+iz istog `.env` fajla koji koristi Compose. Zadana shema za razvoj je `dbt_dev`,
+a može se promijeniti preko `DBT_SCHEMA`. Git ignorira lokalne `.env` i `profiles.yml`.
+
+`dbt parse` provjerava konfiguraciju projekta bez spajanja na bazu. `dbt debug`
+provjerava stvarnu vezu s pokrenutim PostgreSQL servisom. Ako se koristi već
+inicijaliziran Docker volumen, pristupni podaci u `.env` moraju odgovarati
+postojećoj bazi i ulozi.
+
 ## Timski rad
 
 1. Za svaki zadatak otvoriti zasebnu granu, npr. `feat/sales-staging`.
@@ -137,8 +182,7 @@ Superset izvoze pregledati prije commita i ukloniti pristupne podatke i osjetlji
 
 ## Sljedeći koraci
 
-- Odabrati izvor podataka, SQL bazu i jedan alat za transformacije.
-- Dodati konfiguraciju okruženja s točnim verzijama i primjerima bez tajnih podataka.
+- Učitati testne CSV podatke u PostgreSQL i definirati izvore za dbt modele.
 - Definirati granularnost prodaje, ključeve te pravila za povrate i otkazivanja.
 - Implementirati SQL modele i provjere kvalitete podataka.
 - Povezati Apache Superset i izraditi dashboard ključnih pokazatelja.

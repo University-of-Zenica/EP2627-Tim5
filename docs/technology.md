@@ -1,17 +1,11 @@
 # Tehnološke smjernice
 
-Službena dokumentacija provjerena: **16. 11. 2026.**
+Službena dokumentacija provjerena 28. 11. 2026.
 
 ## Izbor alata
 
-Opis zadatka predlaže dbt Core ili SQLMesh za SQL modele te Apache Superset
-za izvještaje. U fazi inicijalizacije izbor alata za transformacije ostaje otvoren.
-PostgreSQL je odabran kao izvještajna baza i lokalno izvršno okruženje je sada
-konfigurirano; izbor transformacijskog alata ostaje za sljedeću fazu.
-
-SQLMesh podržava transformacije u SQL-u i Pythonu, testove i provjere podataka.
-Upute za odabir i postavljanje dostupne su u
-[službenoj dokumentaciji SQLMesh-a](https://sqlmesh.readthedocs.io/en/stable/).
+Za SQL transformacije i provjere podataka odabran je dbt Core s PostgreSQL
+adapterom. Projekt koristi direktorije `models/` i `tests/` te profil `sales_reporting`.
 
 Apache Superset je open-source platforma za istraživanje i vizualizaciju
 podataka koja se povezuje na SQL baze. Služit će za prikaz rezultata modela.
@@ -22,14 +16,12 @@ PostgreSQL se koristi kao lokalna izvještajna baza. Konfiguracija je u
 Compose servis koristi pinovanu sliku `postgres:16.6-alpine3.20`, port definiran
 kroz `POSTGRES_PORT`, i imenovani Docker volumen za trajno spremanje podataka.
 
-## Napomena o dbt-u u 2026. godini
+## dbt Core i PostgreSQL adapter
 
-Službena dokumentacija razlikuje dbt v2 (serija 2.x) i Python generaciju
-dbt v1 (serija 1.x). Na datum provjere v1.12 ima aktivnu podršku, a v1.13
-je beta. Za zahtjev za Apache 2.0 runtimeom dokumentacija upućuje na dbt OSS.
-Zato prije instalacije treba provjeriti konkretnu distribuciju, podršku za
-odabranu bazu i kompatibilnost adaptera, umjesto prepisivanja starih uputa.
-Izvor: [About dbt versions](https://docs.getdbt.com/docs/dbt-versions).
+`requirements.txt` navodi [dbt Core 1.12.7](https://pypi.org/project/dbt-core/1.12.7/)
+i [dbt-postgres 1.11.0](https://pypi.org/project/dbt-postgres/1.11.0/) za Python 3.10
+ili noviji. dbt Core od verzije 1.12 automatski učitava `.env` iz radnog direktorija.
+Detalji su opisani u [dbt dokumentaciji za `env_var`](https://docs.getdbt.com/reference/dbt-jinja-functions/env_var).
 
 ## Pravilo verzioniranja okruženja
 
@@ -40,7 +32,5 @@ Izvor: [About dbt versions](https://docs.getdbt.com/docs/dbt-versions).
 - Ako se koriste kontejneri, navesti točan tag verzije ili digest slike.
 - Nadogradnje provoditi kroz zaseban pull request uz provjeru modela i dashboarda.
 
-Početna izvršna konfiguracija sada sadrži PostgreSQL Docker Compose servis i
-primjer varijabli okruženja. Prije produkcije ili dodavanja transformacijskog
-alata potrebno je provjeriti kompatibilnost konkretne verzije i pokrenuti
-integracijske provjere uz stvarni skup podataka.
+Naredbe za instalaciju i provjeru veze s lokalnom bazom nalaze se u
+[README-u](../README.md#lokalni-dbt-core).
