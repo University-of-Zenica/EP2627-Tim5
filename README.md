@@ -182,7 +182,7 @@ Superset izvoze pregledati prije commita i ukloniti pristupne podatke i osjetlji
 
 ## Sljedeći koraci
 
-- Učitati testne CSV podatke u PostgreSQL i definirati izvore za dbt modele.
+- Učitati testne CSV podatke u javnu PostgreSQL shemu i pokrenuti staging modele.
 - Definirati granularnost prodaje, ključeve te pravila za povrate i otkazivanja.
 - Implementirati SQL modele i provjere kvalitete podataka.
 - Povezati Apache Superset i izraditi dashboard ključnih pokazatelja.
