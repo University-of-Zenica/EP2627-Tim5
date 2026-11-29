@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Standardizirani podaci o kupcima; tekstualna polja su očišćena od rubnih razmaka, a email je pretvoren u mala slova.
+    columns:
+      - name: customer_id
+        description: Jedinstveni cjelobrojni identifikator kupca.
+        data_tests:
+          - not_null
+          - unique
+      - name: first_name
+        description: Ime kupca bez rubnih razmaka.
+      - name: last_name
+        description: Prezime kupca bez rubnih razmaka.
+      - name: email
+        description: Email kupca bez rubnih razmaka i pretvoren u mala slova.
+      - name: city
+        description: Grad kupca bez rubnih razmaka.
+      - name: country
+        description: Država kupca bez rubnih razmaka.
+      - name: created_at
+        description: Datum registracije kupca.
+
+  - name: stg_products
+    description: Standardizirani podaci o proizvodima s tipiziranim identifikatorom, cijenom i statusom.
+    columns:
+      - name: product_id
+        description: Jedinstveni cjelobrojni identifikator proizvoda.
+        data_tests:
+          - not_null
+          - unique
+      - name: product_name
+        description: Naziv proizvoda bez rubnih razmaka.
+      - name: category
+        description: Kategorija proizvoda bez rubnih razmaka.
+      - name: unit_price
+        description: Jedinična cijena kao decimalni broj s dvije decimale.
+      - name: is_active
+        description: Oznaka aktivnosti proizvoda kao logička vrijednost.
