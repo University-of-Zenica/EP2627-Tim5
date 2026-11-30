@@ -12,8 +12,8 @@ trendova te analizu po proizvodu, kupcu i vremenskom periodu, ovisno o izvoru po
 ## Trenutni status
 
 Repozitorij sadrži lokalno Docker Compose okruženje za PostgreSQL,
-[testni skup podataka o prodaji](docs/samples-data.md) i dbt Core projekt.
-Sljedeća faza obuhvata učitavanje podataka, izradu SQL modela i provjere kvaliteta.
+[testni skup podataka o prodaji](docs/samples-data.md) i dbt Core projekt sa
+staging modelima i modelom za izračun iznosa po stavci narudžbe.
 
 ## Tehnologije
 
@@ -167,6 +167,23 @@ provjerava stvarnu vezu s pokrenutim PostgreSQL servisom. Ako se koristi već
 inicijaliziran Docker volumen, pristupni podaci u `.env` moraju odgovarati
 postojećoj bazi i ulozi.
 
+## Iznosi po stavci narudžbe
+
+Model `int_sales_order_items` povezuje stavke narudžbi s narudžbama, kupcima i
+proizvodima. Zadržava stavke svih statusa i računa iznose u BAM po cijeni
+zabilježenoj u trenutku kupovine.
+
+- `gross_amount` je količina pomnožena s jediničnom cijenom stavke.
+- `net_amount` je bruto iznos umanjen za popust na cijelu stavku. Prazan popust računa se kao nula.
+- `realized_revenue_amount` je neto iznos za narudžbe sa statusom `completed` i nula za ostale statuse.
+
+Nakon učitavanja CSV podataka u izvorne tabele u shemi `public`, pokrenuti model,
+njegove staging modele i pripadajuće provjere iz aktivnog virtualnog okruženja.
+
+```sh
+dbt build --profiles-dir . --select +int_sales_order_items
+```
+
 ## Timski rad
 
 1. Za svaki zadatak otvoriti zasebnu granu, npr. `feat/sales-staging`.
@@ -182,7 +199,6 @@ Superset izvoze pregledati prije commita i ukloniti pristupne podatke i osjetlji
 
 ## Sljedeći koraci
 
-- Učitati testne CSV podatke u javnu PostgreSQL shemu i pokrenuti staging modele.
-- Definirati granularnost prodaje, ključeve te pravila za povrate i otkazivanja.
-- Implementirati SQL modele i provjere kvalitete podataka.
+- Učitati testne CSV podatke u javnu PostgreSQL shemu i pokrenuti dbt modele.
+- Definirati pravila za povrate i implementirati izvještajne modele te njihove provjere.
 - Povezati Apache Superset i izraditi dashboard ključnih pokazatelja.

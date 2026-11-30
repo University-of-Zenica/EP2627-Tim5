@@ -39,39 +39,38 @@ models:
       - name: is_active
         description: Oznaka aktivnosti proizvoda kao logička vrijednost.
 
+  - name: stg_orders
+    description: Standardizirani podaci o narudžbama s očišćenim statusom i tipiziranim datumom.
+    columns:
+      - name: order_id
+        description: Jedinstveni identifikator narudžbe.
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: Identifikator kupca koji je napravio narudžbu.
+      - name: order_date
+        description: Datum kreiranja narudžbe.
+      - name: status
+        description: Status narudžbe pretvoren u mala slova.
 
-      - name: stg_orders
-        description: Standardizirani podaci o narudžbama s očišćenim statusom i tipiziranim datumom.
-        columns:
-          - name: order_id
-            description: Jedinstveni identifikator narudžbe.
-            data_tests:
-              - not_null
-              - unique
-          - name: customer_id
-            description: Identifikator kupca koji je napravio narudžbu.
-          - name: order_date
-            description: Datum kreiranja narudžbe.
-          - name: status
-            description: Status narudžbe pretvoren u mala slova.
-
-      - name: stg_order_items
-        description: Standardizirani podaci o stavkama narudžbi s tipiziranim identifikatorima, količinama, cijenama i popustima.
-        columns:
-          - name: order_item_id
-            description: Jedinstveni identifikator stavke narudžbe.
-            data_tests:
-              - not_null
-              - unique
-          - name: order_id
-            description: Identifikator narudžbe kojoj stavka pripada.
-            data_tests:
-              - not_null
-          - name: product_id
-            description: Identifikator proizvoda.
-          - name: quantity
-            description: Količina naručenog proizvoda kao cijeli broj.
-          - name: unit_price
-            description: Jedinična cijena kao decimalni broj s dvije decimale.
-          - name: discount_amount
-            description: Iznos popusta kao decimalni broj s dvije decimale.
+  - name: stg_order_items
+    description: Standardizirani podaci o stavkama narudžbi s tipiziranim identifikatorima, količinama, cijenama i popustima.
+    columns:
+      - name: order_item_id
+        description: Jedinstveni identifikator stavke narudžbe.
+        data_tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Identifikator narudžbe kojoj stavka pripada.
+        data_tests:
+          - not_null
+      - name: product_id
+        description: Identifikator proizvoda.
+      - name: quantity
+        description: Količina naručenog proizvoda kao cijeli broj.
+      - name: unit_price
+        description: Jedinična cijena kao decimalni broj s dvije decimale.
+      - name: discount_amount
+        description: Iznos popusta kao decimalni broj s dvije decimale.

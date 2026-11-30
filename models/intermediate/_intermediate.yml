@@ -1,0 +1,94 @@
+version: 2
+
+models:
+  - name: int_sales_order_items
+    description: Jedan red po stavci narudžbe sa statusom, podacima o kupcu i proizvodu te iznosima prodaje u BAM.
+    columns:
+      - name: order_item_id
+        description: Jedinstveni identifikator stavke narudžbe.
+        data_tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Identifikator narudžbe kojoj stavka pripada.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: order_date
+        description: Datum kreiranja narudžbe.
+      - name: order_status
+        description: Status narudžbe.
+        data_tests:
+          - not_null
+      - name: customer_id
+        description: Identifikator kupca iz narudžbe.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: customer_city
+        description: Grad kupca.
+      - name: customer_country
+        description: Država kupca.
+      - name: product_id
+        description: Identifikator proizvoda iz stavke narudžbe.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_products')
+                field: product_id
+      - name: product_name
+        description: Naziv proizvoda.
+      - name: product_category
+        description: Kategorija proizvoda.
+      - name: quantity
+        description: Naručena količina.
+        data_tests:
+          - not_null
+      - name: unit_price
+        description: Jedinična cijena zabilježena u stavci u trenutku kupovine.
+        data_tests:
+          - not_null
+      - name: discount_amount
+        description: Popust na cijelu stavku. Prazan popust računa se kao nula.
+      - name: gross_amount
+        description: Količina pomnožena s jediničnom cijenom stavke.
+      - name: net_amount
+        description: Bruto iznos stavke umanjen za popust na cijelu stavku.
+      - name: realized_revenue_amount
+        description: Neto iznos za završene narudžbe (`completed`) i nula za ostale statuse.
+
+unit_tests:
+  - name: sales_order_item_amounts
+    model: int_sales_order_items
+    given:
+      - input: ref('stg_order_items')
+        rows:
+          - { order_item_id: 1, order_id: 10, product_id: 100, quantity: 2, unit_price: 15.50, discount_amount: 4.25 }
+          - { order_item_id: 2, order_id: 10, product_id: 100, quantity: 3, unit_price: 10.00, discount_amount: null }
+          - { order_item_id: 3, order_id: 11, product_id: 100, quantity: 1, unit_price: 15.50, discount_amount: 0.50 }
+          - { order_item_id: 4, order_id: 12, product_id: 100, quantity: 1, unit_price: 12.00, discount_amount: 0.00 }
+      - input: ref('stg_orders')
+        rows:
+          - { order_id: 10, customer_id: 20, status: completed }
+          - { order_id: 11, customer_id: 20, status: cancelled }
+          - { order_id: 12, customer_id: 20, status: pending }
+      - input: ref('stg_customers')
+        rows:
+          - { customer_id: 20, city: Zenica, country: Bosnia and Herzegovina }
+      - input: ref('stg_products')
+        rows:
+          - { product_id: 100, product_name: Tastatura, category: Oprema, unit_price: 40.00 }
+    expect:
+      # Navodnici čuvaju dvije decimale pri učitavanju YAML-a.
+      rows:
+        - { order_item_id: 1, gross_amount: '31.00', net_amount: '26.75', realized_revenue_amount: '26.75' }
+        - { order_item_id: 2, gross_amount: '30.00', net_amount: '30.00', realized_revenue_amount: '30.00' }
+        - { order_item_id: 3, gross_amount: '15.50', net_amount: '15.00', realized_revenue_amount: '0.00' }
+        - { order_item_id: 4, gross_amount: '12.00', net_amount: '12.00', realized_revenue_amount: '0.00' }
