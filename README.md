@@ -13,7 +13,7 @@ trendova te analizu po proizvodu, kupcu i vremenskom periodu, ovisno o izvoru po
 
 Repozitorij sadrži lokalno Docker Compose okruženje za PostgreSQL,
 [testni skup podataka o prodaji](docs/samples-data.md) i dbt Core projekt sa
-staging modelima i modelom za izračun iznosa po stavci narudžbe.
+staging modelima, izračunom iznosa po stavci narudžbe i činjeničnim modelom prodaje.
 
 ## Tehnologije
 
@@ -182,6 +182,20 @@ njegove staging modele i pripadajuće provjere iz aktivnog virtualnog okruženja
 
 ```sh
 dbt build --profiles-dir . --select +int_sales_order_items
+```
+
+## Činjenični model prodaje
+
+Model `fct_sales` sadrži jedan red po stavci narudžbe. Izlaže datumski ključ
+u formatu `YYYYMMDD`, ključeve kupca i proizvoda izvedene iz izvornih ID-jeva,
+bruto i neto prihod te realizovani prihod samo za završene narudžbe.
+Izvorni podaci ne sadrže nabavnu cijenu, zato je `cost_amount` `NULL` dok se
+ne obezbijedi odgovarajući troškovni podatak.
+
+Model i provjere pokreću se zajedno s upstream modelima:
+
+```sh
+dbt build --profiles-dir . --select +fct_sales
 ```
 
 ## Timski rad
