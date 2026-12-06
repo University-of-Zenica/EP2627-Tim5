@@ -1,3 +1,4 @@
+
 version: 2
 
 models:
@@ -22,21 +23,21 @@ models:
         data_tests:
           - not_null
       - name: customer_key
-        description: Ključ kupca, trenutno izvorni customer_id.
+        description: Ključ kupca iz dimenzije kupaca.
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('stg_customers')
-                field: customer_id
+                to: ref('dim_customers')
+                field: customer_key
       - name: product_key
-        description: Ključ proizvoda, trenutno izvorni product_id.
+        description: Ključ proizvoda iz dimenzije proizvoda.
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('stg_products')
-                field: product_id
+                to: ref('dim_products')
+                field: product_key
       - name: quantity
         description: Količina prodata u stavci narudžbe.
         data_tests:
@@ -55,6 +56,44 @@ models:
         description: Neto prihod za završene narudžbe; nula za ostale statuse.
       - name: cost_amount
         description: Trošak u BAM; NULL dok izvor ne sadrži podatak o nabavnoj cijeni.
+
+  - name: dim_customers
+    description: Dimenzija kupaca za analitičko izvještavanje.
+    columns:
+      - name: customer_key
+        description: Jedinstveni ključ kupca.
+        data_tests:
+          - not_null
+          - unique
+      - name: first_name
+        description: Ime kupca.
+      - name: last_name
+        description: Prezime kupca.
+      - name: email
+        description: Email adresa kupca.
+      - name: city
+        description: Grad kupca.
+      - name: country
+        description: Država kupca.
+      - name: created_at
+        description: Datum registracije kupca.
+
+  - name: dim_products
+    description: Dimenzija proizvoda za analitičko izvještavanje.
+    columns:
+      - name: product_key
+        description: Jedinstveni ključ proizvoda.
+        data_tests:
+          - not_null
+          - unique
+      - name: product_name
+        description: Naziv proizvoda.
+      - name: category
+        description: Kategorija proizvoda.
+      - name: unit_price
+        description: Jedinična cijena proizvoda.
+      - name: is_active
+        description: Informacija o aktivnosti proizvoda.
 
 unit_tests:
   - name: sales_fact_keys_revenue_and_unknown_cost
