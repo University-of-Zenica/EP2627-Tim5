@@ -1,7 +1,28 @@
-# Početni katalog prodajnih pokazatelja
+# Katalog prodajnih pokazatelja
 
-Ovo je prijedlog za dogovor tima, a ne implementirana specifikacija.
-Nazivi stupaca i konačna pravila ovise o odabranom izvoru podataka.
+## Implementirani dnevni KPI model
+
+Model `daily_sales_kpis` sadrži jedan red za svaki datum iz dimenzije datuma,
+uključujući dane bez prodaje. Prihod i prosječna vrijednost izračunavaju se
+samo za završene (`completed`) narudžbe. Narudžbe se broje različitim ID-jevima,
+tako da više stavki iste narudžbe ne uvećava broj.
+
+| Pokazatelj | Definicija |
+| --- | --- |
+| Dnevni prihod | Zbir realizovanog neto prihoda završenih narudžbi |
+| Broj narudžbi | Broj različitih završenih narudžbi |
+| Prosječna vrijednost narudžbe | Dnevni prihod / broj završenih narudžbi; `NULL` ako ih nema |
+| Dnevna dobit | Dnevni prihod umanjen za trošak; `NULL` dok trošak nabavke nije dostupan |
+
+Otkazane narudžbe ne ulaze u KPI prihod niti broj. Dani bez završenih narudžbi
+imaju prihod i dobit nula, broj narudžbi nula i prosječnu vrijednost `NULL`.
+Izvorni podaci ne sadrže nabavnu cijenu, pa dobit ostaje `NULL` za dan s
+prodajom dok trošak ne bude dostupan.
+
+## Planirani pokazatelji
+
+Ostali pokazatelji su prijedlog za dogovor tima; nazivi i pravila zavise o
+odabranom izvoru podataka.
 
 ## Predložene definicije
 
