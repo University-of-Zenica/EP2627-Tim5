@@ -1,6 +1,7 @@
 select
     order_item_id,
     order_id,
+    order_status,
     cast(to_char(order_date, 'YYYYMMDD') as integer) as date_key,
     customer_id as customer_key,
     product_id as product_key,

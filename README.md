@@ -210,6 +210,17 @@ Model i provjere, uključujući veze prema dimenzijama, pokreću se ovom naredbo
 dbt build --profiles-dir . --select +fct_sales +dim_date +dim_customers +dim_products
 ```
 
+## Dnevni KPI model prodaje
+
+Model `daily_sales_kpis` daje dnevni prihod i broj različitih završenih
+narudžbi, prosječnu vrijednost narudžbe te dobit. Uključuje i datume bez
+prodaje; prosječna vrijednost je `NULL` kada nema završenih narudžbi. Pošto
+izvor ne sadrži nabavnu cijenu, dobit je `NULL` za dane s prodajom.
+
+```sh
+dbt build --profiles-dir . --select +daily_sales_kpis
+```
+
 ## Timski rad
 
 1. Za svaki zadatak otvoriti zasebnu granu, npr. `feat/sales-staging`.

@@ -18,6 +18,10 @@ models:
               arguments:
                 to: ref('stg_orders')
                 field: order_id
+      - name: order_status
+        description: Status narudžbe potreban za izdvajanje realizovanih prodaja.
+        data_tests:
+          - not_null
       - name: date_key
         description: Ključ datumske dimenzije u formatu YYYYMMDD.
         data_tests:
@@ -120,6 +124,31 @@ models:
       - name: is_active
         description: Informacija o aktivnosti proizvoda.
 
+  - name: daily_sales_kpis
+    description: Jedan red po kalendarskom danu sa prihodom, brojem realizovanih narudžbi, prosječnom vrijednošću i dobiti.
+    columns:
+      - name: date_key
+        description: Jedinstveni ključ datuma u formatu YYYYMMDD.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: daily_revenue_amount
+        description: Zbir realizovanog neto prihoda završenih narudžbi u BAM.
+        data_tests:
+          - not_null
+      - name: completed_order_count
+        description: Broj različitih završenih narudžbi.
+        data_tests:
+          - not_null
+      - name: average_order_value_amount
+        description: Dnevni prihod podijeljen brojem završenih narudžbi; NULL kada ih nema.
+      - name: daily_profit_amount
+        description: Dnevni prihod umanjen za trošak; NULL dok trošak nabavke nije dostupan.
+
 unit_tests:
   - name: sales_fact_keys_revenue_and_unknown_cost
     model: fct_sales
@@ -132,3 +161,21 @@ unit_tests:
       rows:
         - { order_item_id: 1, order_id: 10, date_key: 20250115, customer_key: 20, product_key: 100, gross_revenue_amount: '31.00', net_revenue_amount: '26.75', realized_revenue_amount: '26.75', cost_amount: null }
         - { order_item_id: 2, order_id: 11, date_key: 20250220, customer_key: 21, product_key: 101, gross_revenue_amount: '10.00', net_revenue_amount: '10.00', realized_revenue_amount: '0.00', cost_amount: null }
+
+  - name: daily_sales_kpis_aggregate_completed_orders
+    model: daily_sales_kpis
+    given:
+      - input: ref('dim_date')
+        rows:
+          - { date_key: 20250115 }
+          - { date_key: 20250116 }
+      - input: ref('fct_sales')
+        rows:
+          - { date_key: 20250115, order_id: 10, order_status: completed, realized_revenue_amount: '26.75', cost_amount: null }
+          - { date_key: 20250115, order_id: 10, order_status: completed, realized_revenue_amount: '30.00', cost_amount: null }
+          - { date_key: 20250115, order_id: 11, order_status: completed, realized_revenue_amount: '10.00', cost_amount: null }
+          - { date_key: 20250115, order_id: 12, order_status: cancelled, realized_revenue_amount: '0.00', cost_amount: null }
+    expect:
+      rows:
+        - { date_key: 20250115, daily_revenue_amount: '66.75', completed_order_count: 2, average_order_value_amount: '33.38', daily_profit_amount: null }
+        - { date_key: 20250116, daily_revenue_amount: '0.00', completed_order_count: 0, average_order_value_amount: null, daily_profit_amount: '0.00' }
