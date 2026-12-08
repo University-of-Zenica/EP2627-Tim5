@@ -184,6 +184,18 @@ njegove staging modele i pripadajuće provjere iz aktivnog virtualnog okruženja
 dbt build --profiles-dir . --select +int_sales_order_items
 ```
 
+## Datumska dimenzija
+
+Model `dim_date` sadrži po jedan red za svaki kalendarski dan od 1. januara
+godine prve narudžbe do 31. decembra godine posljednje narudžbe, uključujući
+dane bez narudžbi. Izlaže `full_date`, dan u mjesecu (`day`), mjesec (`month`),
+kvartal (`quarter`) i godinu (`year`). Cjelobrojni `date_key` u formatu
+`YYYYMMDD` povezuje dimenziju s modelom `fct_sales`.
+
+```sh
+dbt build --profiles-dir . --select +dim_date
+```
+
 ## Činjenični model prodaje
 
 Model `fct_sales` sadrži jedan red po stavci narudžbe. Izlaže datumski ključ
@@ -192,10 +204,10 @@ bruto i neto prihod te realizovani prihod samo za završene narudžbe.
 Izvorni podaci ne sadrže nabavnu cijenu, zato je `cost_amount` `NULL` dok se
 ne obezbijedi odgovarajući troškovni podatak.
 
-Model i provjere pokreću se zajedno s upstream modelima:
+Model i provjere, uključujući veze prema dimenzijama, pokreću se ovom naredbom.
 
 ```sh
-dbt build --profiles-dir . --select +fct_sales
+dbt build --profiles-dir . --select +fct_sales +dim_date +dim_customers +dim_products
 ```
 
 ## Timski rad

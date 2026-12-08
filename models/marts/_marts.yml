@@ -22,6 +22,10 @@ models:
         description: Ključ datumske dimenzije u formatu YYYYMMDD.
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
       - name: customer_key
         description: Ključ kupca iz dimenzije kupaca.
         data_tests:
@@ -56,6 +60,27 @@ models:
         description: Neto prihod za završene narudžbe; nula za ostale statuse.
       - name: cost_amount
         description: Trošak u BAM; NULL dok izvor ne sadrži podatak o nabavnoj cijeni.
+
+  - name: dim_date
+    description: Jedan red po kalendarskom danu od početka godine prve narudžbe do kraja godine posljednje narudžbe.
+    columns:
+      - name: date_key
+        description: Jedinstveni cjelobrojni ključ datuma u formatu YYYYMMDD.
+        data_tests:
+          - not_null
+          - unique
+      - name: full_date
+        description: Kalendarski datum.
+        data_tests:
+          - not_null
+      - name: day
+        description: Dan u mjesecu (1–31).
+      - name: month
+        description: Mjesec u godini (1–12).
+      - name: quarter
+        description: Kalendarski kvartal (1–4).
+      - name: year
+        description: Kalendarska godina.
 
   - name: dim_customers
     description: Dimenzija kupaca za analitičko izvještavanje.
