@@ -1,4 +1,5 @@
 
+
 version: 2
 
 models:
@@ -148,6 +149,47 @@ models:
         description: Dnevni prihod podijeljen brojem završenih narudžbi; NULL kada ih nema.
       - name: daily_profit_amount
         description: Dnevni prihod umanjen za trošak; NULL dok trošak nabavke nije dostupan.
+
+  - name: product_performance_kpis
+    description: Pokazatelji prodajnih performansi proizvoda i kategorija, uključujući rangiranje najprodavanijih artikala.
+    columns:
+      - name: product_key
+        description: Jedinstveni ključ proizvoda.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_key
+      - name: product_name
+        description: Naziv proizvoda.
+        data_tests:
+          - not_null
+      - name: category
+        description: Kategorija proizvoda.
+      - name: total_sold_quantity
+        description: Ukupna količina proizvoda prodata kroz završene narudžbe.
+        data_tests:
+          - not_null
+      - name: total_revenue_amount
+        description: Ukupan realizovani prihod proizvoda u BAM.
+        data_tests:
+          - not_null
+      - name: completed_order_count
+        description: Broj različitih završenih narudžbi koje sadrže proizvod.
+        data_tests:
+          - not_null
+      - name: category_total_sold_quantity
+        description: Ukupna prodana količina svih proizvoda unutar kategorije.
+      - name: category_total_revenue_amount
+        description: Ukupan realizovani prihod svih proizvoda unutar kategorije.
+      - name: product_quantity_rank
+        description: Rang proizvoda prema ukupnoj prodanoj količini.
+      - name: product_revenue_rank
+        description: Rang proizvoda prema realizovanom prihodu.
+      - name: category_quantity_rank
+        description: Rang proizvoda prema prodanoj količini unutar njegove kategorije.
 
 unit_tests:
   - name: sales_fact_keys_revenue_and_unknown_cost

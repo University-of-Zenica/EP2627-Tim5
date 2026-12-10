@@ -1,3 +1,4 @@
+
 # Katalog prodajnih pokazatelja
 
 ## Implementirani dnevni KPI model
@@ -18,6 +19,28 @@ Otkazane narudžbe ne ulaze u KPI prihod niti broj. Dani bez završenih narudžb
 imaju prihod i dobit nula, broj narudžbi nula i prosječnu vrijednost `NULL`.
 Izvorni podaci ne sadrže nabavnu cijenu, pa dobit ostaje `NULL` za dan s
 prodajom dok trošak ne bude dostupan.
+
+## Implementirani KPI model performansi proizvoda
+
+Model `product_performance_kpis` sadrži jedan red po proizvodu i omogućava
+analizu prodaje po proizvodima i kategorijama, kao i rangiranje najprodavanijih
+artikala. Pokazatelji prodaje računaju se na osnovu završenih (`completed`)
+narudžbi i realizovanog prihoda.
+
+| Pokazatelj | Definicija |
+| --- | --- |
+| Ukupna prodana količina | Zbir prodanih količina proizvoda iz završenih narudžbi |
+| Ukupan prihod proizvoda | Zbir realizovanog prihoda proizvoda u BAM |
+| Broj završenih narudžbi | Broj različitih završenih narudžbi koje sadrže proizvod |
+| Ukupna prodana količina kategorije | Zbir prodanih količina svih proizvoda unutar kategorije |
+| Ukupan prihod kategorije | Zbir realizovanog prihoda svih proizvoda unutar kategorije |
+| Rang proizvoda po količini | Rang proizvoda prema ukupnoj prodanoj količini |
+| Rang proizvoda po prihodu | Rang proizvoda prema ostvarenom prihodu |
+| Rang proizvoda unutar kategorije | Rang proizvoda prema prodanoj količini unutar njegove kategorije |
+
+Rangiranje se vrši pomoću SQL funkcije `RANK()`. Proizvodi s jednakim
+vrijednostima dobijaju isti rang. Proizvodi bez prodaje ostaju u rezultatu
+sa nulom za prodanu količinu, prihod i broj završenih narudžbi.
 
 ## Planirani pokazatelji
 
