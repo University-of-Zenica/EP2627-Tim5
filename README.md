@@ -221,6 +221,15 @@ izvor ne sadrži nabavnu cijenu, dobit je `NULL` za dane s prodajom.
 dbt build --profiles-dir . --select +daily_sales_kpis
 ```
 
+## Prodaja po kupcu
+
+Model `customer_sales_kpis` prikazuje ukupnu potrošnju u BAM i broj završenih
+narudžbi po kupcu te zaseban rang za svaki [pokazatelj](docs/kpis.md#prodaja-po-kupcu).
+
+```sh
+dbt build --profiles-dir . --select +customer_sales_kpis
+```
+
 ## Timski rad
 
 1. Za svaki zadatak otvoriti zasebnu granu, npr. `feat/sales-staging`.

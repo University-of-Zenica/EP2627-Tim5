@@ -42,6 +42,22 @@ Rangiranje se vrši pomoću SQL funkcije `RANK()`. Proizvodi s jednakim
 vrijednostima dobijaju isti rang. Proizvodi bez prodaje ostaju u rezultatu
 sa nulom za prodanu količinu, prihod i broj završenih narudžbi.
 
+## Prodaja po kupcu
+
+Model `customer_sales_kpis` prikazuje svakog kupca iz `dim_customers` jednom.
+U obračun ulaze samo završene (`completed`) narudžbe. Kupci bez završenih
+narudžbi imaju potrošnju i broj narudžbi jednake nuli.
+
+| Pokazatelj | Definicija |
+| --- | --- |
+| `total_spent_amount` | Zbir iznosa svih stavki nakon popusta u BAM |
+| `completed_order_count` | Broj različitih narudžbi, bez obzira na broj stavki |
+| `customer_spending_rank` | Rang po ukupnoj potrošnji, od najveće prema najmanjoj |
+| `customer_order_count_rank` | Rang po broju narudžbi, od najvećeg prema najmanjem |
+
+Rangovi se računaju nezavisno. Funkcija `RANK()` dodjeljuje isti rang kupcima
+s jednakom vrijednošću. Ako dva kupca dijele prvo mjesto, sljedeći je treći.
+
 ## Planirani pokazatelji
 
 Ostali pokazatelji su prijedlog za dogovor tima; nazivi i pravila zavise o

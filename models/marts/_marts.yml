@@ -191,7 +191,66 @@ models:
       - name: category_quantity_rank
         description: Rang proizvoda prema prodanoj količini unutar njegove kategorije.
 
+  - name: customer_sales_kpis
+    description: Jedan red po kupcu s ukupnom potrošnjom, brojem završenih narudžbi i rangovima.
+    columns:
+      - name: customer_key
+        description: Jedinstveni ključ kupca.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+      - name: first_name
+        description: Ime kupca.
+      - name: last_name
+        description: Prezime kupca.
+      - name: total_spent_amount
+        description: Ukupna potrošnja nakon popusta u BAM za završene narudžbe.
+        data_tests:
+          - not_null
+      - name: completed_order_count
+        description: Broj različitih završenih narudžbi kupca.
+        data_tests:
+          - not_null
+      - name: customer_spending_rank
+        description: Rang kupca od najveće prema najmanjoj potrošnji.
+        data_tests:
+          - not_null
+      - name: customer_order_count_rank
+        description: Rang kupca od najvećeg prema najmanjem broju završenih narudžbi.
+        data_tests:
+          - not_null
+
 unit_tests:
+  - name: customer_sales_kpis_count_distinct_orders_and_rank_customers
+    model: customer_sales_kpis
+    given:
+      - input: ref('dim_customers')
+        rows:
+          - { customer_key: 1 }
+          - { customer_key: 2 }
+          - { customer_key: 3 }
+          - { customer_key: 4 }
+          - { customer_key: 5 }
+      - input: ref('fct_sales')
+        rows:
+          - { customer_key: 1, order_id: 10, order_status: completed, realized_revenue_amount: '12.75' }
+          - { customer_key: 1, order_id: 10, order_status: completed, realized_revenue_amount: '7.25' }
+          - { customer_key: 2, order_id: 20, order_status: completed, realized_revenue_amount: '5.00' }
+          - { customer_key: 2, order_id: 21, order_status: completed, realized_revenue_amount: '10.50' }
+          - { customer_key: 3, order_id: 30, order_status: completed, realized_revenue_amount: '20.00' }
+          - { customer_key: 4, order_id: 40, order_status: cancelled, realized_revenue_amount: '0.00' }
+    expect:
+      rows:
+        - { customer_key: 1, total_spent_amount: '20.00', completed_order_count: 1, customer_spending_rank: 1, customer_order_count_rank: 2 }
+        - { customer_key: 2, total_spent_amount: '15.50', completed_order_count: 2, customer_spending_rank: 3, customer_order_count_rank: 1 }
+        - { customer_key: 3, total_spent_amount: '20.00', completed_order_count: 1, customer_spending_rank: 1, customer_order_count_rank: 2 }
+        - { customer_key: 4, total_spent_amount: '0.00', completed_order_count: 0, customer_spending_rank: 4, customer_order_count_rank: 4 }
+        - { customer_key: 5, total_spent_amount: '0.00', completed_order_count: 0, customer_spending_rank: 4, customer_order_count_rank: 4 }
+
   - name: sales_fact_keys_revenue_and_unknown_cost
     model: fct_sales
     given:
