@@ -221,6 +221,17 @@ izvor ne sadrži nabavnu cijenu, dobit je `NULL` za dane s prodajom.
 dbt build --profiles-dir . --select +daily_sales_kpis
 ```
 
+## Mjesečni trend prihoda
+
+Model `monthly_revenue_trend` grupiše realizovani prihod po kalendarskom
+mjesecu i izračunava procenat rasta ili pada u odnosu na prethodni mjesec.
+Uključuje mjesece bez prodaje s prihodom nula; promjena je `NULL` za prvi
+mjesec i kada prethodni mjesec nema prihod.
+
+```sh
+dbt build --profiles-dir . --select +monthly_revenue_trend
+```
+
 ## Prodaja po kupcu
 
 Model `customer_sales_kpis` prikazuje ukupnu potrošnju u BAM i broj završenih

@@ -150,6 +150,27 @@ models:
       - name: daily_profit_amount
         description: Dnevni prihod umanjen za trošak; NULL dok trošak nabavke nije dostupan.
 
+  - name: monthly_revenue_trend
+    description: Jedan red po kalendarskom mjesecu sa realizovanim prihodom i procentualnom promjenom u odnosu na prethodni mjesec.
+    columns:
+      - name: month_start
+        description: Prvi dan kalendarskog mjeseca.
+        data_tests:
+          - not_null
+          - unique
+      - name: monthly_revenue_amount
+        description: Zbir realizovanog neto prihoda završenih narudžbi u BAM.
+        data_tests:
+          - not_null
+      - name: completed_order_count
+        description: Broj različitih završenih narudžbi u mjesecu.
+        data_tests:
+          - not_null
+      - name: previous_month_revenue_amount
+        description: Realizovani prihod prethodnog kalendarskog mjeseca; NULL za prvi mjesec u periodu.
+      - name: revenue_change_percentage
+        description: Promjena prihoda u procentima prema prethodnom mjesecu; NULL kada prethodni prihod nije dostupan ili je nula.
+
   - name: product_performance_kpis
     description: Pokazatelji prodajnih performansi proizvoda i kategorija, uključujući rangiranje najprodavanijih artikala.
     columns:
@@ -280,3 +301,26 @@ unit_tests:
       rows:
         - { date_key: 20250115, daily_revenue_amount: '66.75', completed_order_count: 2, average_order_value_amount: '33.38', daily_profit_amount: null }
         - { date_key: 20250116, daily_revenue_amount: '0.00', completed_order_count: 0, average_order_value_amount: null, daily_profit_amount: '0.00' }
+
+  - name: monthly_revenue_trend_calculates_change_and_handles_zero_revenue_months
+    model: monthly_revenue_trend
+    given:
+      - input: ref('dim_date')
+        rows:
+          - { date_key: 20250115, full_date: '2025-01-15' }
+          - { date_key: 20250215, full_date: '2025-02-15' }
+          - { date_key: 20250315, full_date: '2025-03-15' }
+          - { date_key: 20250415, full_date: '2025-04-15' }
+      - input: ref('fct_sales')
+        rows:
+          - { date_key: 20250115, order_id: 10, order_status: completed, realized_revenue_amount: '60.00' }
+          - { date_key: 20250115, order_id: 10, order_status: completed, realized_revenue_amount: '40.00' }
+          - { date_key: 20250215, order_id: 20, order_status: completed, realized_revenue_amount: '150.00' }
+          - { date_key: 20250215, order_id: 21, order_status: cancelled, realized_revenue_amount: '300.00' }
+          - { date_key: 20250415, order_id: 40, order_status: completed, realized_revenue_amount: '50.00' }
+    expect:
+      rows:
+        - { month_start: '2025-01-01', monthly_revenue_amount: '100.00', completed_order_count: 1, previous_month_revenue_amount: null, revenue_change_percentage: null }
+        - { month_start: '2025-02-01', monthly_revenue_amount: '150.00', completed_order_count: 1, previous_month_revenue_amount: '100.00', revenue_change_percentage: '50.00' }
+        - { month_start: '2025-03-01', monthly_revenue_amount: '0.00', completed_order_count: 0, previous_month_revenue_amount: '150.00', revenue_change_percentage: '-100.00' }
+        - { month_start: '2025-04-01', monthly_revenue_amount: '50.00', completed_order_count: 1, previous_month_revenue_amount: '0.00', revenue_change_percentage: null }
