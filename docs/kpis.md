@@ -20,6 +20,24 @@ imaju prihod i dobit nula, broj narudžbi nula i prosječnu vrijednost `NULL`.
 Izvorni podaci ne sadrže nabavnu cijenu, pa dobit ostaje `NULL` za dan s
 prodajom dok trošak ne bude dostupan.
 
+## Implementirani mjesečni trend prihoda
+
+Model `monthly_revenue_trend` daje jedan red po kalendarskom mjesecu iz
+dimenzije datuma, uključujući mjesece bez završenih narudžbi. Prihod i broj
+narudžbi računaju se samo za završene (`completed`) narudžbe. Broj narudžbi
+broji različite ID-jeve, ne stavke.
+
+| Pokazatelj | Definicija |
+| --- | --- |
+| Mjesečni prihod | Zbir realizovanog neto prihoda završenih narudžbi u BAM |
+| Broj narudžbi | Broj različitih završenih narudžbi u mjesecu |
+| Prihod prethodnog mjeseca | Prihod neposredno prethodnog kalendarskog mjeseca |
+| Promjena prihoda (%) | `(prihod tekućeg mjeseca - prihod prethodnog mjeseca) / prihod prethodnog mjeseca * 100` |
+
+Promjena prihoda je `NULL` za prvi mjesec perioda i kada je prihod prethodnog
+mjeseca nula, jer u tim slučajevima procentualna promjena nije definisana.
+Mjeseci bez prodaje ostaju u rezultatu s prihodom i brojem narudžbi nula.
+
 ## Implementirani KPI model performansi proizvoda
 
 Model `product_performance_kpis` sadrži jedan red po proizvodu i omogućava
@@ -71,7 +89,6 @@ odabranom izvoru podataka.
 | Broj realiziranih narudžbi | Broj različitih identifikatora realiziranih narudžbi; otkazane se isključuju |
 | Neto prodana količina | Prodana količina umanjena za vraćenu količinu |
 | Prosječna vrijednost narudžbe | Neto prihod pripisan uključenim narudžbama / broj tih narudžbi |
-| Promjena prihoda (%) | `(prihod tekućeg perioda - prihod prethodnog perioda) / prihod prethodnog perioda * 100` |
 
 Kod dijeljenja nulom ili nedostajućeg usporednog perioda prikazati `NULL`
 odnosno „nije primjenjivo”. Narudžbe brojati zasebno od njihovih stavki kako
