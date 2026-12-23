@@ -8,7 +8,8 @@ Za SQL transformacije i provjere podataka odabran je dbt Core s PostgreSQL
 adapterom. Projekt koristi direktorije `models/` i `tests/` te profil `sales_reporting`.
 
 Apache Superset je open-source platforma za istraživanje i vizualizaciju
-podataka koja se povezuje na SQL baze. Služit će za prikaz rezultata modela.
+podataka koja se povezuje na SQL baze. U projektu se pokreće kroz Docker Compose,
+a izvještajnu PostgreSQL šemu čita zasebnim korisnikom s read-only pravima.
 Izvor: [Apache Superset](https://superset.apache.org/).
 
 PostgreSQL se koristi kao lokalna izvještajna baza. Konfiguracija je u

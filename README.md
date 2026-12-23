@@ -20,7 +20,7 @@ staging modelima, izračunom iznosa po stavci narudžbe i činjeničnim modelom 
 | Namjena | Alat | Status |
 | --- | --- | --- |
 | Transformacije i provjere podataka | dbt Core + dbt-postgres | Projekt i profil su konfigurirani |
-| Vizualizacija i izvještaji | Apache Superset | Predložen opisom zadatka |
+| Vizualizacija i izvještaji | Apache Superset | Konfigurisan u Docker Compose okruženju |
 | Izvještajna baza | PostgreSQL 16 | Konfigurirano Docker Compose okruženje |
 | Verzije koda i suradnja | Git i GitHub | Repozitorij je postavljen |
 
@@ -62,15 +62,20 @@ EP2627-Tim5/
 │   └── technology.md        # Odabir alata i upravljanje verzijama
 ├── .env.example             # Primjer konfiguracije bez stvarnih lozinki
 ├── dbt_project.yml          # Konfiguracija dbt Core projekta
-├── docker-compose.yml       # Lokalni PostgreSQL servis
+├── docker-compose.yml       # PostgreSQL i Apache Superset servisi
 ├── models/
 │   ├── staging/
 │   ├── intermediate/
 │   └── marts/
 ├── profiles.yml.example     # Predložak PostgreSQL profila za dbt
 ├── requirements.txt         # Verzije dbt Core-a i PostgreSQL adaptera
-├── scripts/                 # Buduće skripte za učitavanje i pomoćne zadatke
+├── scripts/
+│   └── provision-superset-postgres.sh # Superset baze i read-only PostgreSQL korisnik
 ├── superset/
+│   ├── Dockerfile           # Superset slika sa PostgreSQL driverom
+│   ├── configure_reporting_database.py # Registracija PostgreSQL konekcije
+│   ├── superset_config.py   # Superset metadata baza i tajni ključ
+│   ├── superset-init.sh     # Inicijalizacija Superseta
 │   ├── dashboards/          # Budući izvozi dashboarda
 │   └── datasets/            # Buduće definicije skupova za izvještavanje
 ├── tests/                   # Buduće provjere modela i kvalitete podataka
@@ -132,6 +137,35 @@ docker compose down
 
 Naredba `docker compose down -v` briše podatke iz baze i mora se koristiti
 samo kada se sigurno želi ponovo izgraditi lokalna baza od nule.
+
+## Apache Superset
+
+Superset se pokreće zajedno s PostgreSQL bazom i automatski dobija konekciju
+`Sales Reporting PostgreSQL`. Konekcija koristi zasebnog PostgreSQL korisnika
+koji ima samo `SELECT` pristup dbt šemi (`dbt_dev` po zadanim postavkama).
+Superset metapodaci čuvaju se u zasebnoj bazi `superset_metadata`.
+
+U lokalnom `.env` zamijeniti sve Superset vrijednosti iz `.env.example`.
+Za `SUPERSET_SECRET_KEY` generisati jedinstvenu vrijednost, npr.:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(42))"
+```
+
+Zatim pokrenuti sve servise:
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+Superset je dostupan na `http://localhost:8088`. Za prijavu koristiti
+`SUPERSET_ADMIN_USERNAME` i `SUPERSET_ADMIN_PASSWORD` iz `.env`. PostgreSQL
+konekcija se registruje automatski; dbt tabele će biti dostupne nakon što se
+izgrade u šemi navedenoj u `DBT_SCHEMA`.
+
+Za logove Superseta koristiti `docker compose logs -f superset`. Naredba
+`docker compose down -v` briše i PostgreSQL podatke i Superset metapodatke.
 
 ## Lokalni dbt Core
 
