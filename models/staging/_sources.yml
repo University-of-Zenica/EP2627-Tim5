@@ -1,16 +1,66 @@
-
 version: 2
 
 sources:
   - name: raw
-    description: Izvorne tabele učitane iz testnih CSV datoteka.
+    description: Sintetički podaci iz `data/samples/` učitani u PostgreSQL shemu `public`. Novčani iznosi su u BAM.
     schema: public
     tables:
       - name: customers
-        description: Izvorni podaci o kupcima iz customers.csv.
+        description: Jedan red po kupcu iz `customers.csv`, uključujući kupce bez narudžbi.
+        columns:
+          - name: customer_id
+            description: Jedinstveni identifikator kupca na koji se poziva `orders.customer_id`.
+          - name: first_name
+            description: Ime kupca.
+          - name: last_name
+            description: Prezime kupca.
+          - name: email
+            description: Adresa e-pošte kupca.
+          - name: city
+            description: Grad kupca.
+          - name: country
+            description: Država kupca.
+          - name: created_at
+            description: Datum registracije kupca.
+
       - name: products
-        description: Izvorni podaci o proizvodima iz products.csv.
+        description: Jedan red po proizvodu iz kataloga `products.csv`.
+        columns:
+          - name: product_id
+            description: Jedinstveni identifikator proizvoda na koji se poziva `order_items.product_id`.
+          - name: product_name
+            description: Naziv proizvoda.
+          - name: category
+            description: Kategorija za grupisanje proizvoda u izvještajima.
+          - name: unit_price
+            description: Kataloška cijena jedne jedinice u BAM. Prodaja se obračunava po cijeni iz stavke narudžbe.
+          - name: is_active
+            description: Oznaka aktivnosti proizvoda u katalogu.
+
       - name: orders
-        description: Izvorni podaci o narudžbama iz orders.csv.
+        description: Jedan red po narudžbi iz `orders.csv`. Datum i status vrijede za sve njene stavke.
+        columns:
+          - name: order_id
+            description: Jedinstveni identifikator narudžbe na koji se poziva `order_items.order_id`.
+          - name: customer_id
+            description: Identifikator kupca iz `customers` koji je kreirao narudžbu.
+          - name: order_date
+            description: Datum kreiranja narudžbe prema kojem se prodaja pripisuje danu i mjesecu.
+          - name: status
+            description: Status narudžbe. Uzorak sadrži `completed`, `cancelled` i `pending`.
+
       - name: order_items
-        description: Izvorni podaci o stavkama narudžbi iz order-items.csv.
+        description: Jedan red po stavci iz `order-items.csv`. Ista narudžba može imati više stavki.
+        columns:
+          - name: order_item_id
+            description: Jedinstveni identifikator stavke narudžbe.
+          - name: order_id
+            description: Identifikator narudžbe iz `orders` kojoj pripada stavka.
+          - name: product_id
+            description: Identifikator naručenog proizvoda iz `products`.
+          - name: quantity
+            description: Broj naručenih jedinica proizvoda.
+          - name: unit_price
+            description: Cijena jedne jedinice u trenutku kupovine u BAM, prije popusta.
+          - name: discount_amount
+            description: Popust u BAM koji se jednom oduzima od bruto iznosa cijele stavke.

@@ -1,124 +1,74 @@
 # Testni skup podataka o prodaji
 
-## 1. Opis
+U direktoriju [data/samples](../data/samples/) nalaze se četiri sintetičke CSV
+datoteke. Kupci, proizvodi i narudžbe su izmišljeni. Uzorak služi za razvoj
+[dbt modela](dbt-models.md) i [provjeru izračuna KPI-jeva](kpis.md#provjera-na-testnim-podacima).
 
-Ovaj direktorij sadrži sintetičke testne podatke pripremljene za potrebe projekta „Izrada izvještajnog modela s ključnim pokazateljima prodaje“ (EP2627-Tim5).
+## Od datoteke do izvora
 
-Podaci su namijenjeni za razvoj, testiranje i provjeru SQL transformacija, kvaliteta podataka i izračunavanja ključnih pokazatelja uspješnosti prodaje (KPI).
+Prije pokretanja modela podatke treba učitati u postojeću PostgreSQL bazu.
+dbt čita tabele u shemi `public` preko [izvora `raw`](../models/staging/_sources.yml).
+Imena kolona u tabelama odgovaraju zaglavljima CSV datoteka.
 
-Svi podaci o kupcima, proizvodima i narudžbama su izmišljeni i koriste se isključivo u akademske svrhe.
+| Datoteka | Tabela | Šta predstavlja jedan red | Ključ | Broj redova |
+| --- | --- | --- | --- | ---: |
+| [customers.csv](../data/samples/customers.csv) | `public.customers` | Kupac | `customer_id` | 10 |
+| [products.csv](../data/samples/products.csv) | `public.products` | Proizvod u katalogu | `product_id` | 8 |
+| [orders.csv](../data/samples/orders.csv) | `public.orders` | Narudžba jednog kupca | `order_id` | 15 |
+| [order-items.csv](../data/samples/order-items.csv) | `public.order_items` | Stavka narudžbe za jedan proizvod | `order_item_id` | 30 |
 
-## 2. Struktura skupa podataka
+Datoteke koriste UTF-8, zarez kao separator polja, tačku kao decimalni
+separator i datume u formatu `YYYY-MM-DD`. Svi iznosi su u konvertibilnim
+markama (BAM). Narudžbe u uzorku obuhvataju period od 15. 1. 2025. do 11. 9. 2026.
 
-Testni skup podataka sastoji se od četiri CSV datoteke:
+## Kolone i veze
 
-### 2.1. customers.csv – Kupci
+### Kupci
 
-Sadrži osnovne informacije o kupcima.
+`customer_id` identificira kupca. `first_name` i `last_name` su ime i prezime,
+`email` je adresa e-pošte, a `city` i `country` su grad i država kupca.
+`created_at` je datum registracije. Jedan kupac može imati više narudžbi.
 
-Kolone:
-- `customer_id` – Jedinstveni identifikator kupca.
-- `first_name` – Ime kupca.
-- `last_name` – Prezime kupca.
-- `email` – Email adresa kupca.
-- `city` – Grad u kojem kupac živi.
-- `country` – Država kupca.
-- `created_at` – Datum registracije kupca.
+### Proizvodi
 
-### 2.2. products.csv – Proizvodi
+`product_id` identificira proizvod. `product_name` je naziv, `category` je
+kategorija, a `is_active` označava aktivnost proizvoda u katalogu.
+`unit_price` je kataloška cijena. Za obračun prodaje koristi se cijena
+zabilježena na stavci narudžbe, pa promjena kataloške cijene ne mijenja prihod.
 
-Sadrži informacije o proizvodima dostupnim za prodaju.
+### Narudžbe
 
-Kolone:
-- `product_id` – Jedinstveni identifikator proizvoda.
-- `product_name` – Naziv proizvoda.
-- `category` – Kategorija kojoj proizvod pripada.
-- `unit_price` – Jedinična cijena proizvoda.
-- `is_active` – Oznaka koja pokazuje da li je proizvod aktivan.
+`order_id` identificira narudžbu. `customer_id` je veza s `customers.customer_id`.
+Datum kreiranja `order_date` određuje dan i mjesec prodaje. Status `status`
+vrijedi za sve stavke iste narudžbe.
 
-### 2.3. orders.csv – Narudžbe
+| Status | Značenje | Narudžbe | Stavke | Ulazi u ostvarenu prodaju |
+| --- | --- | ---: | ---: | --- |
+| `completed` | Završena | 11 | 23 | Da |
+| `cancelled` | Otkazana | 2 | 3 | Ne |
+| `pending` | Na čekanju | 2 | 4 | Ne |
 
-Sadrži informacije o narudžbama koje su kreirali kupci.
+### Stavke narudžbi
 
-Kolone:
-- `order_id` – Jedinstveni identifikator narudžbe.
-- `customer_id` – Identifikator kupca koji je napravio narudžbu.
-- `order_date` – Datum kreiranja narudžbe.
-- `status` – Status narudžbe.
+`order_item_id` identificira stavku. `order_id` je veza s `orders.order_id`,
+a `product_id` s `products.product_id`. Narudžba može imati više stavki,
+a isti proizvod se može pojaviti u više narudžbi.
 
-Mogući statusi narudžbi:
-- `completed` – Realizovana narudžba.
-- `cancelled` – Otkazana narudžba.
-- `pending` – Narudžba na čekanju.
+- `quantity` je broj naručenih jedinica.
+- `unit_price` je cijena jedne jedinice u trenutku kupovine, prije popusta.
+- `discount_amount` je novčani popust na cijelu stavku. Oduzima se jednom,
+  bez obzira na količinu. Za stavku bez popusta upisuje se `0.00`.
 
-### 2.4. order_items.csv – Stavke narudžbi
+Tako narudžba `1001` ima dvije stavke i tri jedinice proizvoda. U dnevnom
+izvještaju računa se kao jedna narudžba.
 
-Sadrži informacije o pojedinačnim proizvodima koji se nalaze unutar narudžbi.
+## Kvalitet i ograničenja
 
-Kolone:
-- `order_item_id` – Jedinstveni identifikator stavke narudžbe.
-- `order_id` – Identifikator narudžbe kojoj stavka pripada.
-- `product_id` – Identifikator kupljenog proizvoda.
-- `quantity` – Količina kupljenog proizvoda.
-- `unit_price` – Jedinična cijena proizvoda u trenutku kupovine.
-- `discount_amount` – Iznos popusta na stavku narudžbe.
+Ključevi moraju biti jedinstveni i popunjeni, a reference na kupca, proizvod i
+narudžbu moraju postojati. Očekuju se pozitivne količine i nenegativne cijene
+i popusti. [Pregled dbt provjera](dbt-models.md#provjere-podataka) navodi
+koja pravila projekt automatski provjerava.
 
-## 3. Način povezivanja podataka
-
-Podaci su organizovani u četiri međusobno povezane cjeline.
-
-- Jedan kupac može imati više narudžbi.
-- Jedna narudžba može sadržavati više stavki.
-- Svaka stavka narudžbe odnosi se na jedan proizvod.
-- Svaka narudžba pripada jednom kupcu.
-
-Povezivanje se ostvaruje pomoću identifikatora (ID vrijednosti) koji predstavljaju primarne i strane ključeve.
-
-## 4. Konvencije i format podataka
-
-Prilikom pripreme testnih podataka korištena su sljedeća pravila:
-
-- Valuta: BAM (konvertibilna marka).
-- Format datuma: `YYYY-MM-DD`.
-- Decimalni separator: tačka (`.`).
-- Format datoteka: CSV.
-- Kodiranje znakova: UTF-8.
-
-## 5. Poslovna pravila
-
-Za potrebe početnog izvještajnog modela definisana su sljedeća pravila:
-
-- U obračun realizovanog prihoda ulaze samo realizovane narudžbe (`completed`).
-- Otkazane narudžbe (`cancelled`) ne ulaze u obračun realizovanog prihoda.
-- Narudžbe na čekanju (`pending`) ne ulaze u obračun realizovanog prihoda.
-- Neto prihod pojedinačne stavke računa se prema formuli:
-
-  `quantity * unit_price - discount_amount`
-
-- Povrati proizvoda nisu obuhvaćeni početnim testnim skupom podataka.
-
-## 6. Provjera kvaliteta podataka
-
-Prilikom provjere ispravnosti podataka potrebno je osigurati:
-
-- Jedinstvenost vrijednosti primarnih ključeva.
-- Ispravnost veza između primarnih i stranih ključeva.
-- Postojanje svih referenciranih kupaca, proizvoda i narudžbi.
-- Pozitivne vrijednosti količina proizvoda.
-- Nenegativne vrijednosti cijena i popusta.
-- Ispravan format datuma.
-
-## 7. Namjena testnih podataka
-
-Pripremljeni testni podaci predstavljaju početni izvor za daljnji razvoj izvještajnog modela prodaje.
-
-Koristit će se za:
-
-- Izradu staging modela.
-- Povezivanje i transformaciju podataka.
-- Kreiranje dimenzijskih i činjeničnih tabela.
-- Izračunavanje ključnih pokazatelja prodaje (KPI).
-- Testiranje kvaliteta i ispravnosti podataka.
-- Izradu interaktivnih izvještaja i dashboarda u Apache Supersetu.
-
-Ovaj skup podataka predstavlja početnu osnovu za razvoj i testiranje izvještajnog modela.
+Uzorak nema podatke o nabavnoj cijeni, povratima, porezu ili dostavi.
+Zato se iz njega može izračunati prihod nakon popusta, dok dobit za dane
+s prodajom ostaje nepoznata.

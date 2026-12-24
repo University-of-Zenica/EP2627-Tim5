@@ -1,9 +1,8 @@
-
 version: 2
 
 models:
   - name: stg_customers
-    description: Standardizirani podaci o kupcima; tekstualna polja su očišćena od rubnih razmaka, a email je pretvoren u mala slova.
+    description: Jedan red po kupcu. Model uklanja rubne razmake, prazne vrijednosti zamjenjuje s `NULL` i pretvara adresu e-pošte u mala slova.
     columns:
       - name: customer_id
         description: Jedinstveni cjelobrojni identifikator kupca.
@@ -36,7 +35,7 @@ models:
         description: Datum registracije kupca.
 
   - name: stg_products
-    description: Standardizirani podaci o proizvodima s tipiziranim identifikatorom, cijenom i statusom.
+    description: Jedan red po proizvodu. Model čisti naziv i kategoriju te pretvara katalošku cijenu u `numeric(12, 2)` i oznaku aktivnosti u `boolean`.
     columns:
       - name: product_id
         description: Jedinstveni cjelobrojni identifikator proizvoda.
@@ -53,7 +52,7 @@ models:
         description: Kategorija proizvoda bez rubnih razmaka.
 
       - name: unit_price
-        description: Jedinična cijena kao decimalni broj s dvije decimale.
+        description: Kataloška cijena po jedinici u BAM.
         data_tests:
           - not_null
 
@@ -61,7 +60,7 @@ models:
         description: Oznaka aktivnosti proizvoda kao logička vrijednost.
 
   - name: stg_orders
-    description: Standardizirani podaci o narudžbama s očišćenim statusom i tipiziranim datumom.
+    description: Jedan red po narudžbi. Model pretvara datum u `date`, uklanja rubne razmake iz statusa i pretvara ga u mala slova.
     columns:
       - name: order_id
         description: Jedinstveni identifikator narudžbe.
@@ -89,7 +88,7 @@ models:
           - not_null
 
   - name: stg_order_items
-    description: Standardizirani podaci o stavkama narudžbi s tipiziranim identifikatorima, količinama, cijenama i popustima.
+    description: Jedan red po stavci narudžbe. Model pretvara identifikatore i količinu u `integer`, a cijenu i popust u `numeric(12, 2)`.
     columns:
       - name: order_item_id
         description: Jedinstveni identifikator stavke narudžbe.
@@ -121,12 +120,12 @@ models:
           - not_null
 
       - name: unit_price
-        description: Jedinična cijena kao decimalni broj s dvije decimale.
+        description: Prodajna cijena po jedinici u BAM iz stavke narudžbe, prije popusta.
         data_tests:
           - not_null
 
       - name: discount_amount
-        description: Iznos popusta kao decimalni broj s dvije decimale.
+        description: Popust na cijelu stavku u BAM. Test `not_null` zahtijeva upisanu vrijednost, uključujući nulu kad nema popusta.
         data_tests:
           - not_null
 

@@ -6,14 +6,16 @@ s ključnim pokazateljima prodaje (KPI) korištenjem SQL-a i open-source alata.
 ## Cilj projekta
 
 Pripremiti pouzdane podatke o prodaji i prikazati ih kroz interaktivne izvještaje.
-Model će omogućiti praćenje prihoda, narudžbi, prodanih količina i prodajnih
-trendova te analizu po proizvodu, kupcu i vremenskom periodu, ovisno o izvoru podataka.
+Model omogućava praćenje prihoda, narudžbi i prodanih količina te analizu
+prodaje po danu, mjesecu, proizvodu, kategoriji i kupcu.
 
-## Trenutni status
+## Dokumentacija prodaje
 
-Repozitorij sadrži lokalno Docker Compose okruženje za PostgreSQL,
-[testni skup podataka o prodaji](docs/samples-data.md) i dbt Core projekt sa
-staging modelima, izračunom iznosa po stavci narudžbe i činjeničnim modelom prodaje.
+| Dokument | Sadržaj |
+| --- | --- |
+| [Testni podaci](docs/samples-data.md) | Četiri CSV datoteke, odgovarajuće PostgreSQL tabele, značenje kolona i veze između zapisa |
+| [dbt modeli](docs/dbt-models.md) | Ulazi, ključevi, transformacije i provjere svih 13 SQL modela |
+| [Katalog KPI-jeva](docs/kpis.md) | Formule, primjeri obračuna, tumačenje nule i `NULL` vrijednosti te kontrolni upit |
 
 ## Tehnologije
 
@@ -27,26 +29,17 @@ staging modelima, izračunom iznosa po stavci narudžbe i činjeničnim modelom 
 Detalji o odabiru i verzijama alata nalaze se u
 [tehnološkim smjernicama](docs/technology.md).
 
-## Planirani tok podataka
+## Tok podataka
 
 ```text
-Izvorni podaci → staging → intermediate → marts → Apache Superset
+CSV → PostgreSQL (public) → staging ┬→ intermediate → fct_sales ─┐
+                                   └→ dimenzije ────────────────┴→ KPI izvještaji → Apache Superset
 ```
 
-- `staging`: čišćenje podataka, usklađivanje naziva i tipova stupaca.
-- `intermediate`: povezivanje izvora i zajednička poslovna pravila.
-- `marts`: završne činjenice, dimenzije i agregacije za izvještavanje.
-
-## Početni pokazatelji
-
-- Neto prihod od prodaje.
-- Broj realiziranih narudžbi.
-- Neto prodana količina.
-- Prosječna vrijednost narudžbe.
-- Promjena prihoda u odnosu na prethodni period.
-
-Početne definicije i otvorene odluke opisane su u [katalogu KPI-ja](docs/kpis.md).
-Definicije će se uskladiti s dostupnim podacima prije implementacije modela.
+Modeli u `staging` sloju čiste ulazne podatke. Sloj `intermediate` povezuje
+stavke s narudžbama, kupcima i proizvodima te računa iznose nakon popusta.
+Sloj `marts` sadrži tri dimenzije, činjenice prodaje i četiri KPI izvještaja.
+U realizovanu prodaju ulaze samo završene narudžbe (`completed`).
 
 ## Struktura repozitorija
 
@@ -57,7 +50,8 @@ EP2627-Tim5/
 │   ├── processed/           # Lokalni rezultati obrade; sadržaj se ne verzionira
 │   └── samples/             # Mali sintetički ili anonimizirani primjeri
 ├── docs/
-│   ├── kpis.md              # Početne definicije pokazatelja
+│   ├── dbt-models.md        # SQL modeli, zavisnosti i provjere
+│   ├── kpis.md              # Formule pokazatelja i provjera rezultata
 │   ├── samples-data.md      # Opis testnih podataka o prodaji
 │   └── technology.md        # Odabir alata i upravljanje verzijama
 ├── .env.example             # Primjer konfiguracije bez stvarnih lozinki
@@ -201,6 +195,14 @@ provjerava stvarnu vezu s pokrenutim PostgreSQL servisom. Ako se koristi već
 inicijaliziran Docker volumen, pristupni podaci u `.env` moraju odgovarati
 postojećoj bazi i ulozi.
 
+## Pregled modela i pokazatelja
+
+Nakon učitavanja [testnih podataka](docs/samples-data.md) u shemu `public`
+pokrenuti `dbt run --profiles-dir .` iz aktivnog virtualnog okruženja.
+[Lokalni dbt katalog](docs/dbt-models.md#generisanje-dbt-dokumentacije)
+prikazuje opise kolona i veze modela. [Kontrolni upit](docs/kpis.md#provjera-na-testnim-podacima)
+na testnom skupu daje 11 završenih narudžbi, 44 prodane jedinice i 8.590,00 BAM prihoda.
+
 ## Iznosi po stavci narudžbe
 
 Model `int_sales_order_items` povezuje stavke narudžbi s narudžbama, kupcima i
@@ -208,11 +210,11 @@ proizvodima. Zadržava stavke svih statusa i računa iznose u BAM po cijeni
 zabilježenoj u trenutku kupovine.
 
 - `gross_amount` je količina pomnožena s jediničnom cijenom stavke.
-- `net_amount` je bruto iznos umanjen za popust na cijelu stavku. Prazan popust računa se kao nula.
+- `net_amount` je bruto iznos umanjen za popust na cijelu stavku. Model zamjenjuje `NULL` nulom, ali staging test zahtijeva upisan popust.
 - `realized_revenue_amount` je neto iznos za narudžbe sa statusom `completed` i nula za ostale statuse.
 
-Nakon učitavanja CSV podataka u izvorne tabele u shemi `public`, pokrenuti model,
-njegove staging modele i pripadajuće provjere iz aktivnog virtualnog okruženja.
+Za provjeru [iznosa po stavci](docs/kpis.md#iznosi-po-stavci) i pripadajućih
+staging modela pokrenuti sljedeću naredbu.
 
 ```sh
 dbt build --profiles-dir . --select +int_sales_order_items
@@ -246,10 +248,10 @@ dbt build --profiles-dir . --select +fct_sales +dim_date +dim_customers +dim_pro
 
 ## Dnevni KPI model prodaje
 
-Model `daily_sales_kpis` daje dnevni prihod i broj različitih završenih
-narudžbi, prosječnu vrijednost narudžbe te dobit. Uključuje i datume bez
-prodaje; prosječna vrijednost je `NULL` kada nema završenih narudžbi. Pošto
-izvor ne sadrži nabavnu cijenu, dobit je `NULL` za dane s prodajom.
+Model `daily_sales_kpis` daje [dnevni prihod, broj završenih narudžbi,
+prosječnu vrijednost i dobit](docs/kpis.md#dnevna-prodaja). Prosjek je `NULL`
+kada nema završenih narudžbi. Bez nabavne cijene dobit za dane s prodajom
+ostaje `NULL`.
 
 ```sh
 dbt build --profiles-dir . --select +daily_sales_kpis
@@ -257,13 +259,21 @@ dbt build --profiles-dir . --select +daily_sales_kpis
 
 ## Mjesečni trend prihoda
 
-Model `monthly_revenue_trend` grupiše realizovani prihod po kalendarskom
-mjesecu i izračunava procenat rasta ili pada u odnosu na prethodni mjesec.
-Uključuje mjesece bez prodaje s prihodom nula; promjena je `NULL` za prvi
-mjesec i kada prethodni mjesec nema prihod.
+Model `monthly_revenue_trend` grupiše prihod i broj narudžbi po kalendarskom
+mjesecu. [Promjena prihoda](docs/kpis.md#mjesečni-trend-prihoda) je `NULL`
+za prvi mjesec i kada je prihod prethodnog mjeseca nula.
 
 ```sh
 dbt build --profiles-dir . --select +monthly_revenue_trend
+```
+
+## Prodaja po proizvodu i kategoriji
+
+Model `product_performance_kpis` prikazuje [količine, prihode i rangove](docs/kpis.md#prodaja-po-proizvodu-i-kategoriji)
+po proizvodu, broj završenih narudžbi te ukupnu prodaju pripadajuće kategorije.
+
+```sh
+dbt build --profiles-dir . --select +product_performance_kpis
 ```
 
 ## Prodaja po kupcu
@@ -291,5 +301,5 @@ Superset izvoze pregledati prije commita i ukloniti pristupne podatke i osjetlji
 ## Sljedeći koraci
 
 - Učitati testne CSV podatke u javnu PostgreSQL shemu i pokrenuti dbt modele.
-- Definirati pravila za povrate i implementirati izvještajne modele te njihove provjere.
-- Povezati Apache Superset i izraditi dashboard ključnih pokazatelja.
+- Definirati pravila za povrate i osigurati podatke o nabavnoj cijeni za obračun dobiti.
+- Izraditi dashboard ključnih pokazatelja u Apache Supersetu.

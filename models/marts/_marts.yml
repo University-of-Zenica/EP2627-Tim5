@@ -1,18 +1,19 @@
-
-
 version: 2
 
 models:
   - name: fct_sales
-    description: Jedan red po stavci narudžbe, sa ključevima dimenzija i prodajnim iznosima u BAM.
+    description: |
+      Jedan red po stavci iz `int_sales_order_items` za sve statuse narudžbi.
+      Model izvodi ključeve datuma, kupca i proizvoda iz narudžbe i stavke.
+      Za izvještavanje o ostvarenoj prodaji koristi se `realized_revenue_amount` u BAM.
     columns:
       - name: order_item_id
-        description: Degenerisani ključ stavke i zrnatost činjeničnog modela.
+        description: Jedinstveni identifikator stavke narudžbe.
         data_tests:
           - not_null
           - unique
       - name: order_id
-        description: Degenerisani ključ narudžbe.
+        description: Identifikator narudžbe koji se ponavlja na svim njenim stavkama.
         data_tests:
           - not_null
           - relationships:
@@ -24,7 +25,7 @@ models:
         data_tests:
           - not_null
       - name: date_key
-        description: Ključ datumske dimenzije u formatu YYYYMMDD.
+        description: Datum kreiranja narudžbe pretvoren u cjelobrojni ključ `YYYYMMDD` za vezu s `dim_date`.
         data_tests:
           - not_null
           - relationships:
@@ -32,7 +33,7 @@ models:
                 to: ref('dim_date')
                 field: date_key
       - name: customer_key
-        description: Ključ kupca iz dimenzije kupaca.
+        description: Izvorni `customer_id` za vezu s `dim_customers`.
         data_tests:
           - not_null
           - relationships:
@@ -40,7 +41,7 @@ models:
                 to: ref('dim_customers')
                 field: customer_key
       - name: product_key
-        description: Ključ proizvoda iz dimenzije proizvoda.
+        description: Izvorni `product_id` za vezu s `dim_products`.
         data_tests:
           - not_null
           - relationships:
@@ -48,7 +49,7 @@ models:
                 to: ref('dim_products')
                 field: product_key
       - name: quantity
-        description: Količina prodata u stavci narudžbe.
+        description: Naručena količina za sve statuse. U prodanu količinu ulaze samo stavke sa statusom `completed`.
         data_tests:
           - not_null
       - name: unit_price
@@ -58,13 +59,13 @@ models:
       - name: discount_amount
         description: Popust na stavku narudžbe u BAM.
       - name: gross_revenue_amount
-        description: Količina pomnožena prodajnom jediničnom cijenom, prije popusta.
+        description: Iznos prije popusta u BAM za sve statuse prema izrazu `quantity * unit_price`.
       - name: net_revenue_amount
-        description: Bruto prihod umanjen za popust, za sve statuse narudžbi.
+        description: Iznos nakon popusta u BAM za sve statuse prema izrazu `gross_revenue_amount - discount_amount`.
       - name: realized_revenue_amount
-        description: Neto prihod za završene narudžbe; nula za ostale statuse.
+        description: Realizovani prihod u BAM jednak je `net_revenue_amount` za status `completed` i nuli za sve ostale statuse.
       - name: cost_amount
-        description: Trošak u BAM; NULL dok izvor ne sadrži podatak o nabavnoj cijeni.
+        description: Trošak stavke u BAM. Trenutno je uvijek `NULL` jer izvor ne sadrži nabavnu cijenu.
 
   - name: dim_date
     description: Jedan red po kalendarskom danu od početka godine prve narudžbe do kraja godine posljednje narudžbe.
@@ -88,7 +89,7 @@ models:
         description: Kalendarska godina.
 
   - name: dim_customers
-    description: Dimenzija kupaca za analitičko izvještavanje.
+    description: Jedan red po kupcu iz `stg_customers`, uključujući kupce bez prodaje. Ključ je izvorni `customer_id`.
     columns:
       - name: customer_key
         description: Jedinstveni ključ kupca.
@@ -109,7 +110,7 @@ models:
         description: Datum registracije kupca.
 
   - name: dim_products
-    description: Dimenzija proizvoda za analitičko izvještavanje.
+    description: Jedan red po proizvodu iz `stg_products` bez filtriranja po aktivnosti. Ključ je izvorni `product_id`.
     columns:
       - name: product_key
         description: Jedinstveni ključ proizvoda.
@@ -121,12 +122,12 @@ models:
       - name: category
         description: Kategorija proizvoda.
       - name: unit_price
-        description: Jedinična cijena proizvoda.
+        description: Kataloška cijena po jedinici u BAM. Cijena u trenutku kupovine nalazi se u `fct_sales.unit_price`.
       - name: is_active
         description: Informacija o aktivnosti proizvoda.
 
   - name: daily_sales_kpis
-    description: Jedan red po kalendarskom danu sa prihodom, brojem realizovanih narudžbi, prosječnom vrijednošću i dobiti.
+    description: Jedan red po danu iz `dim_date`. Model grupiše stavke iz `fct_sales` prema datumu narudžbe i računa pokazatelje za status `completed`.
     columns:
       - name: date_key
         description: Jedinstveni ključ datuma u formatu YYYYMMDD.
@@ -138,20 +139,23 @@ models:
                 to: ref('dim_date')
                 field: date_key
       - name: daily_revenue_amount
-        description: Zbir realizovanog neto prihoda završenih narudžbi u BAM.
+        description: Dnevni zbir `realized_revenue_amount` završenih narudžbi u BAM. Bez prodaje iznosi nula.
         data_tests:
           - not_null
       - name: completed_order_count
-        description: Broj različitih završenih narudžbi.
+        description: Broj završenih narudžbi za dan prema izrazu `COUNT(DISTINCT order_id)`.
         data_tests:
           - not_null
       - name: average_order_value_amount
-        description: Dnevni prihod podijeljen brojem završenih narudžbi; NULL kada ih nema.
+        description: Prosjek u BAM prema izrazu `ROUND(daily_revenue_amount / NULLIF(completed_order_count, 0), 2)`. Bez završenih narudžbi vraća `NULL`.
       - name: daily_profit_amount
-        description: Dnevni prihod umanjen za trošak; NULL dok trošak nabavke nije dostupan.
+        description: |
+          Dobit u BAM je `SUM(realized_revenue_amount - cost_amount)` za završene stavke.
+          Ako nedostaje bilo koji njihov trošak, rezultat je `NULL`. Dan sa stavkama samo
+          nezavršenih narudžbi daje nulu, a dan bez ijedne stavke daje `NULL` nakon `LEFT JOIN`.
 
   - name: monthly_revenue_trend
-    description: Jedan red po kalendarskom mjesecu sa realizovanim prihodom i procentualnom promjenom u odnosu na prethodni mjesec.
+    description: Jedan red po mjesecu iz `dim_date`. Model grupiše završene narudžbe iz `fct_sales` i uključuje mjesece bez prodaje prije poređenja prihoda.
     columns:
       - name: month_start
         description: Prvi dan kalendarskog mjeseca.
@@ -159,20 +163,23 @@ models:
           - not_null
           - unique
       - name: monthly_revenue_amount
-        description: Zbir realizovanog neto prihoda završenih narudžbi u BAM.
+        description: Mjesečni zbir `realized_revenue_amount` završenih narudžbi u BAM. Bez prodaje iznosi nula.
         data_tests:
           - not_null
       - name: completed_order_count
-        description: Broj različitih završenih narudžbi u mjesecu.
+        description: Broj završenih narudžbi u mjesecu prema izrazu `COUNT(DISTINCT order_id)`.
         data_tests:
           - not_null
       - name: previous_month_revenue_amount
-        description: Realizovani prihod prethodnog kalendarskog mjeseca; NULL za prvi mjesec u periodu.
+        description: Prihod u BAM prema izrazu `LAG(monthly_revenue_amount) OVER (ORDER BY month_start)`. Prvi mjesec ima `NULL`.
       - name: revenue_change_percentage
-        description: Promjena prihoda u procentima prema prethodnom mjesecu; NULL kada prethodni prihod nije dostupan ili je nula.
+        description: Promjena u procentima prema formuli `ROUND((tekući prihod - prethodni prihod) / prethodni prihod * 100, 2)`. Rezultat je `NULL` ako prethodni prihod nedostaje ili je nula.
 
   - name: product_performance_kpis
-    description: Pokazatelji prodajnih performansi proizvoda i kategorija, uključujući rangiranje najprodavanijih artikala.
+    description: |
+      Jedan red po proizvodu iz `dim_products` za cijeli period. Model uključuje i proizvode
+      bez prodaje s nulama za količinu, prihod i broj narudžbi. `RANK()` dodjeljuje isti rang
+      jednakim vrijednostima i preskače odgovarajući broj mjesta.
     columns:
       - name: product_key
         description: Jedinstveni ključ proizvoda.
@@ -189,31 +196,37 @@ models:
           - not_null
       - name: category
         description: Kategorija proizvoda.
+      - name: unit_price
+        description: Kataloška cijena po jedinici u BAM iz `dim_products`.
+      - name: is_active
+        description: Oznaka aktivnosti iz kataloga. U rangiranje ulaze i neaktivni proizvodi.
       - name: total_sold_quantity
-        description: Ukupna količina proizvoda prodata kroz završene narudžbe.
+        description: Zbir `quantity` za stavke ovog proizvoda sa statusom `completed`.
         data_tests:
           - not_null
       - name: total_revenue_amount
-        description: Ukupan realizovani prihod proizvoda u BAM.
+        description: Prihod proizvoda u BAM prema izrazu `SUM(realized_revenue_amount)`.
         data_tests:
           - not_null
       - name: completed_order_count
-        description: Broj različitih završenih narudžbi koje sadrže proizvod.
+        description: Broj završenih narudžbi koje sadrže proizvod prema izrazu `COUNT(DISTINCT order_id)`.
         data_tests:
           - not_null
       - name: category_total_sold_quantity
-        description: Ukupna prodana količina svih proizvoda unutar kategorije.
+        description: Zbir `total_sold_quantity` svih proizvoda iste kategorije. Ponavlja se na svakom proizvodu te kategorije.
       - name: category_total_revenue_amount
-        description: Ukupan realizovani prihod svih proizvoda unutar kategorije.
+        description: Zbir `total_revenue_amount` u BAM za kategoriju. Ponavlja se na svakom proizvodu te kategorije.
       - name: product_quantity_rank
-        description: Rang proizvoda prema ukupnoj prodanoj količini.
+        description: Rang među svim proizvodima prema `total_sold_quantity`, od najveće količine prema najmanjoj.
       - name: product_revenue_rank
-        description: Rang proizvoda prema realizovanom prihodu.
+        description: Rang među svim proizvodima prema `total_revenue_amount`, od najvećeg prihoda prema najmanjem.
       - name: category_quantity_rank
-        description: Rang proizvoda prema prodanoj količini unutar njegove kategorije.
+        description: Rang prema `total_sold_quantity` unutar kategorije. Najveća količina u svakoj kategoriji ima rang 1.
 
   - name: customer_sales_kpis
-    description: Jedan red po kupcu s ukupnom potrošnjom, brojem završenih narudžbi i rangovima.
+    description: |
+      Jedan red po kupcu iz `dim_customers` za cijeli period. Kupci bez završenih narudžbi
+      imaju potrošnju i broj narudžbi nula. Oba ranga koriste `RANK()` pa nakon dva prva mjesta slijedi treće.
     columns:
       - name: customer_key
         description: Jedinstveni ključ kupca.
@@ -229,11 +242,11 @@ models:
       - name: last_name
         description: Prezime kupca.
       - name: total_spent_amount
-        description: Ukupna potrošnja nakon popusta u BAM za završene narudžbe.
+        description: Potrošnja kupca u BAM prema izrazu `SUM(realized_revenue_amount)` za završene narudžbe.
         data_tests:
           - not_null
       - name: completed_order_count
-        description: Broj različitih završenih narudžbi kupca.
+        description: Broj završenih narudžbi kupca prema izrazu `COUNT(DISTINCT order_id)`.
         data_tests:
           - not_null
       - name: customer_spending_rank
