@@ -2,7 +2,9 @@ version: 2
 
 models:
   - name: int_sales_order_items
-    description: Jedan red po stavci narudžbe sa statusom, podacima o kupcu i proizvodu te iznosima prodaje u BAM.
+    description: |
+      Jedan red po stavci iz `stg_order_items`. Model koristi `LEFT JOIN` za povezivanje
+      narudžbe, kupca i proizvoda. Zadržava sve statuse i računa iznose u BAM po cijeni sa stavke.
     columns:
       - name: order_item_id
         description: Jedinstveni identifikator stavke narudžbe.
@@ -56,11 +58,11 @@ models:
         data_tests:
           - not_null
       - name: discount_amount
-        description: Popust na cijelu stavku. Prazan popust računa se kao nula.
+        description: Popust na cijelu stavku u BAM prema izrazu `COALESCE(items.discount_amount, 0.00)`.
       - name: gross_amount
-        description: Količina pomnožena s jediničnom cijenom stavke.
+        description: Bruto iznos u BAM prema izrazu `quantity * unit_price`.
       - name: net_amount
-        description: Bruto iznos stavke umanjen za popust na cijelu stavku.
+        description: Iznos nakon popusta u BAM za sve statuse prema izrazu `gross_amount - discount_amount`.
       - name: realized_revenue_amount
         description: Neto iznos za završene narudžbe (`completed`) i nula za ostale statuse.
 
