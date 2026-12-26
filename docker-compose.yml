@@ -117,7 +117,10 @@ services:
       SUPERSET_READER_PASSWORD: "${SUPERSET_READER_PASSWORD:?Set SUPERSET_READER_PASSWORD in .env}"
       POSTGRES_DB: ${POSTGRES_DB:-sales_reporting}
       DBT_SCHEMA: ${DBT_SCHEMA:-dbt_dev}
-    entrypoint: ["python", "/app/configure_reporting_database.py"]
+    entrypoint:
+      - /bin/sh
+      - -c
+      - python /app/configure_reporting_database.py && python /app/configure_sales_datasets.py
 
 volumes:
   postgres_data:
