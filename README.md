@@ -14,8 +14,9 @@ prodaje po danu, mjesecu, proizvodu, kategoriji i kupcu.
 | Dokument | Sadržaj |
 | --- | --- |
 | [Testni podaci](docs/samples-data.md) | Četiri CSV datoteke, odgovarajuće PostgreSQL tabele, značenje kolona i veze između zapisa |
-| [dbt modeli](docs/dbt-models.md) | Ulazi, ključevi, transformacije i provjere svih 13 SQL modela |
+| [dbt modeli](docs/dbt-models.md) | Ulazi, ključevi, transformacije i provjere svih 14 SQL modela |
 | [Katalog KPI-jeva](docs/kpis.md) | Formule, primjeri obračuna, tumačenje nule i `NULL` vrijednosti te kontrolni upit |
+| [Superset dashboard](docs/superset-datasets.md) | Datasetovi, metrike, interaktivni filteri i automatska konfiguracija dashboarda |
 
 ## Tehnologije
 
@@ -32,8 +33,8 @@ Detalji o odabiru i verzijama alata nalaze se u
 ## Tok podataka
 
 ```text
-CSV → PostgreSQL (public) → staging ┬→ intermediate → fct_sales ─┐
-                                   └→ dimenzije ────────────────┴→ KPI izvještaji → Apache Superset
+CSV → PostgreSQL (public) → staging ┬→ intermediate → fct_sales ─┬→ KPI izvještaji
+                                   └→ dimenzije ────────────────┴→ dashboard podaci → Apache Superset
 ```
 
 Modeli u `staging` sloju čiste ulazne podatke. Sloj `intermediate` povezuje
@@ -68,6 +69,7 @@ EP2627-Tim5/
 ├── superset/
 │   ├── Dockerfile           # Superset slika sa PostgreSQL driverom
 │   ├── configure_reporting_database.py # Registracija PostgreSQL konekcije
+│   ├── configure_sales_dashboard.py # Dashboard, grafikoni i interaktivni filteri
 │   ├── superset_config.py   # Superset metadata baza i tajni ključ
 │   ├── superset-init.sh     # Inicijalizacija Superseta
 │   ├── dashboards/          # Budući izvozi dashboarda
@@ -302,4 +304,3 @@ Superset izvoze pregledati prije commita i ukloniti pristupne podatke i osjetlji
 
 - Učitati testne CSV podatke u javnu PostgreSQL shemu i pokrenuti dbt modele.
 - Definirati pravila za povrate i osigurati podatke o nabavnoj cijeni za obračun dobiti.
-- Izraditi dashboard ključnih pokazatelja u Apache Supersetu.

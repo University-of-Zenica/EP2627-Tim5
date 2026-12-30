@@ -67,6 +67,41 @@ models:
       - name: cost_amount
         description: Trošak stavke u BAM. Trenutno je uvijek `NULL` jer izvor ne sadrži nabavnu cijenu.
 
+  - name: sales_dashboard
+    description: Jedan red po stavci prodaje povezan s datumom i kategorijom proizvoda za interaktivnu analizu u Supersetu.
+    columns:
+      - name: order_item_id
+        description: Jedinstveni identifikator stavke narudžbe.
+        data_tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Identifikator narudžbe koji se ponavlja na svim njenim stavkama.
+        data_tests:
+          - not_null
+      - name: order_status
+        description: Status narudžbe; završene stavke čine realizovanu prodaju.
+        data_tests:
+          - not_null
+      - name: full_date
+        description: Kalendarski datum narudžbe pogodan za vremensko filtriranje.
+        data_tests:
+          - not_null
+      - name: category
+        description: Kategorija proizvoda pogodna za filtere i grupisanje.
+      - name: product_name
+        description: Naziv proizvoda.
+        data_tests:
+          - not_null
+      - name: quantity
+        description: Količina na stavci narudžbe.
+        data_tests:
+          - not_null
+      - name: realized_revenue_amount
+        description: Prihod stavke nakon popusta; iznosi nula za narudžbe koje nisu završene.
+        data_tests:
+          - not_null
+
   - name: dim_date
     description: Jedan red po kalendarskom danu od početka godine prve narudžbe do kraja godine posljednje narudžbe.
     columns:
@@ -296,6 +331,26 @@ unit_tests:
       rows:
         - { order_item_id: 1, order_id: 10, date_key: 20250115, customer_key: 20, product_key: 100, gross_revenue_amount: '31.00', net_revenue_amount: '26.75', realized_revenue_amount: '26.75', cost_amount: null }
         - { order_item_id: 2, order_id: 11, date_key: 20250220, customer_key: 21, product_key: 101, gross_revenue_amount: '10.00', net_revenue_amount: '10.00', realized_revenue_amount: '0.00', cost_amount: null }
+
+  - name: sales_dashboard_joins_sales_to_date_and_product_filters
+    model: sales_dashboard
+    given:
+      - input: ref('fct_sales')
+        rows:
+          - { order_item_id: 1, order_id: 10, order_status: completed, date_key: 20250115, product_key: 100, quantity: 2, realized_revenue_amount: '26.75' }
+          - { order_item_id: 2, order_id: 11, order_status: cancelled, date_key: 20250220, product_key: 101, quantity: 1, realized_revenue_amount: '0.00' }
+      - input: ref('dim_date')
+        rows:
+          - { date_key: 20250115, full_date: '2025-01-15' }
+          - { date_key: 20250220, full_date: '2025-02-20' }
+      - input: ref('dim_products')
+        rows:
+          - { product_key: 100, category: 'Electronics', product_name: 'Headphones' }
+          - { product_key: 101, category: 'Books', product_name: 'Notebook' }
+    expect:
+      rows:
+        - { order_item_id: 1, order_id: 10, order_status: completed, full_date: '2025-01-15', category: 'Electronics', product_name: 'Headphones', quantity: 2, realized_revenue_amount: '26.75' }
+        - { order_item_id: 2, order_id: 11, order_status: cancelled, full_date: '2025-02-20', category: 'Books', product_name: 'Notebook', quantity: 1, realized_revenue_amount: '0.00' }
 
   - name: daily_sales_kpis_aggregate_completed_orders
     model: daily_sales_kpis

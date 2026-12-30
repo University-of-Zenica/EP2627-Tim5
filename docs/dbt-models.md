@@ -58,6 +58,11 @@ Za opisne podatke stavka se povezuje s odgovarajućom dimenzijom po istoimenom k
 to je 730 dana u 2025. i 2026. godini. Bez ijednog datuma narudžbe kalendar
 je prazan.
 
+[`sales_dashboard`](../models/marts/sales_dashboard.sql) spaja svaku stavku iz
+`fct_sales` s datumom iz `dim_date` i kategorijom/nazivom proizvoda iz
+`dim_products`. Za razliku od agregiranih KPI modela, zadržava detalj stavke i
+omogućava zajedničko filtriranje grafikona po `full_date` i `category`.
+
 ## Izvještaji
 
 Sva četiri modela čitaju `fct_sales`. Dimenzija određuje koji se redovi

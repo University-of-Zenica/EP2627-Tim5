@@ -48,6 +48,20 @@ DATASETS = {
             "average_customer_spending": "AVG(total_spent_amount)",
         },
     },
+    "sales_dashboard": {
+        "time_column": "full_date",
+        "metrics": {
+            "dashboard_revenue": "SUM(realized_revenue_amount)",
+            "dashboard_completed_orders": (
+                "COUNT(DISTINCT CASE WHEN order_status = 'completed' "
+                "THEN order_id END)"
+            ),
+            "dashboard_sold_quantity": (
+                "SUM(CASE WHEN order_status = 'completed' "
+                "THEN quantity ELSE 0 END)"
+            ),
+        },
+    },
 }
 
 
@@ -202,6 +216,35 @@ def configure_dataset(
 
     if configuration.get("time_column"):
         payload["main_dttm_col"] = configuration["time_column"]
+
+    if table_name == "sales_dashboard":
+        payload["columns"] = []
+        for column in dataset.get("columns", []):
+            configured_column = {
+                key: column[key]
+                for key in (
+                    "id",
+                    "column_name",
+                    "type",
+                    "is_dttm",
+                    "filterable",
+                    "groupby",
+                    "description",
+                    "verbose_name",
+                    "expression",
+                    "extra",
+                    "python_date_format",
+                    "datetime_format",
+                    "uuid",
+                )
+                if key in column
+            }
+            if column["column_name"] == "full_date":
+                configured_column["is_dttm"] = True
+            elif column["column_name"] == "category":
+                configured_column["filterable"] = True
+                configured_column["groupby"] = True
+            payload["columns"].append(configured_column)
 
     request_json(
         "PUT",
