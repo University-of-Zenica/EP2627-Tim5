@@ -120,7 +120,7 @@ services:
     entrypoint:
       - /bin/sh
       - -c
-      - python /app/configure_reporting_database.py && python /app/configure_sales_datasets.py
+      - python /app/configure_reporting_database.py && python /app/configure_sales_datasets.py && python /app/configure_sales_dashboard.py
 
 volumes:
   postgres_data:
