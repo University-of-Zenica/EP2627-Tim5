@@ -1,14 +1,8 @@
-import json
-import os
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
+from superset_api import SCHEMA_NAME, SupersetAPI
 
 
-SUPERSET_URL = os.environ.get("SUPERSET_URL", "http://localhost:8088")
-DATABASE_NAME = "Sales Reporting PostgreSQL"
-SCHEMA_NAME = os.environ.get("DBT_SCHEMA", "dbt_dev")
+DASHBOARD_REVENUE = "SUM(realized_revenue_amount)"
+DASHBOARD_ORDERS = "COUNT(DISTINCT CASE WHEN order_status = 'completed' THEN order_id END)"
 
 
 DATASETS = {
@@ -51,10 +45,10 @@ DATASETS = {
     "sales_dashboard": {
         "time_column": "full_date",
         "metrics": {
-            "dashboard_revenue": "SUM(realized_revenue_amount)",
-            "dashboard_completed_orders": (
-                "COUNT(DISTINCT CASE WHEN order_status = 'completed' "
-                "THEN order_id END)"
+            "dashboard_revenue": DASHBOARD_REVENUE,
+            "dashboard_completed_orders": DASHBOARD_ORDERS,
+            "dashboard_average_order_value": (
+                f"{DASHBOARD_REVENUE} / NULLIF({DASHBOARD_ORDERS}, 0)"
             ),
             "dashboard_sold_quantity": (
                 "SUM(CASE WHEN order_status = 'completed' "
@@ -65,89 +59,8 @@ DATASETS = {
 }
 
 
-def request_json(method, endpoint, payload=None, token=None):
-    headers = {"Content-Type": "application/json"}
-
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    data = None
-    if payload is not None:
-        data = json.dumps(payload).encode("utf-8")
-
-    request = urllib.request.Request(
-        f"{SUPERSET_URL}{endpoint}",
-        data=data,
-        headers=headers,
-        method=method,
-    )
-
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        details = error.read().decode("utf-8")
-        raise RuntimeError(
-            f"{method} {endpoint} failed: {error.code} - {details}"
-        ) from error
-
-
-def get_access_token():
-    for attempt in range(30):
-        try:
-            response = request_json(
-                "POST",
-                "/api/v1/security/login",
-                {
-                    "username": os.environ["SUPERSET_ADMIN_USERNAME"],
-                    "password": os.environ["SUPERSET_ADMIN_PASSWORD"],
-                    "provider": "db",
-                    "refresh": True,
-                },
-            )
-            return response["access_token"]
-        except (urllib.error.URLError, RuntimeError):
-            if attempt == 29:
-                raise
-            time.sleep(2)
-
-
-def get_all_records(endpoint, token):
-    records = []
-    page = 0
-
-    while True:
-        query = urllib.parse.urlencode(
-            {"q": f"(page:{page},page_size:100)"}
-        )
-        response = request_json(
-            "GET",
-            f"{endpoint}?{query}",
-            token=token,
-        )
-
-        records.extend(response["result"])
-
-        if len(records) >= response["count"]:
-            return records
-
-        page += 1
-
-
-def get_database_id(token):
-    databases = get_all_records("/api/v1/database/", token)
-
-    for database in databases:
-        if database["database_name"] == DATABASE_NAME:
-            return database["id"]
-
-    raise RuntimeError(
-        f"Database connection not found: {DATABASE_NAME}"
-    )
-
-
-def get_existing_datasets(token, database_id):
-    datasets = get_all_records("/api/v1/dataset/", token)
+def get_existing_datasets(api, database_id):
+    datasets = api.get_all_records("/api/v1/dataset/")
     result = {}
 
     for dataset in datasets:
@@ -163,7 +76,7 @@ def get_existing_datasets(token, database_id):
 
 
 def configure_dataset(
-    token,
+    api,
     database_id,
     existing_datasets,
     table_name,
@@ -172,7 +85,7 @@ def configure_dataset(
     dataset_id = existing_datasets.get(table_name)
 
     if dataset_id is None:
-        response = request_json(
+        response = api.request(
             "POST",
             "/api/v1/dataset/",
             {
@@ -180,17 +93,15 @@ def configure_dataset(
                 "schema": SCHEMA_NAME,
                 "table_name": table_name,
             },
-            token,
         )
         dataset_id = response["id"]
         print(f"Created dataset: {table_name}")
     else:
         print(f"Dataset already exists: {table_name}")
 
-    response = request_json(
+    response = api.request(
         "GET",
         f"/api/v1/dataset/{dataset_id}",
-        token=token,
     )
     dataset = response["result"]
 
@@ -234,7 +145,6 @@ def configure_dataset(
                     "expression",
                     "extra",
                     "python_date_format",
-                    "datetime_format",
                     "uuid",
                 )
                 if key in column
@@ -246,24 +156,23 @@ def configure_dataset(
                 configured_column["groupby"] = True
             payload["columns"].append(configured_column)
 
-    request_json(
+    api.request(
         "PUT",
         f"/api/v1/dataset/{dataset_id}",
         payload,
-        token,
     )
 
     print(f"Configured {len(configuration['metrics'])} metrics: {table_name}")
 
 
 def main():
-    token = get_access_token()
-    database_id = get_database_id(token)
-    existing_datasets = get_existing_datasets(token, database_id)
+    api = SupersetAPI()
+    database_id = api.get_database_id()
+    existing_datasets = get_existing_datasets(api, database_id)
 
     for table_name, configuration in DATASETS.items():
         configure_dataset(
-            token,
+            api,
             database_id,
             existing_datasets,
             table_name,

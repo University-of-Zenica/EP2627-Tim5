@@ -16,7 +16,7 @@ prodaje po danu, mjesecu, proizvodu, kategoriji i kupcu.
 | [Testni podaci](docs/samples-data.md) | Četiri CSV datoteke, odgovarajuće PostgreSQL tabele, značenje kolona i veze između zapisa |
 | [dbt modeli](docs/dbt-models.md) | Ulazi, ključevi, transformacije i provjere svih 14 SQL modela |
 | [Katalog KPI-jeva](docs/kpis.md) | Formule, primjeri obračuna, tumačenje nule i `NULL` vrijednosti te kontrolni upit |
-| [Superset dashboard](docs/superset-datasets.md) | Datasetovi, metrike, interaktivni filteri i automatska konfiguracija dashboarda |
+| [Superset dashboard](docs/superset-datasets.md) | [Pregled grafikona](docs/sales-overview.png), KPI kartice, filteri i automatska konfiguracija |
 
 ## Tehnologije
 
@@ -54,6 +54,7 @@ EP2627-Tim5/
 │   ├── dbt-models.md        # SQL modeli, zavisnosti i provjere
 │   ├── kpis.md              # Formule pokazatelja i provjera rezultata
 │   ├── samples-data.md      # Opis testnih podataka o prodaji
+│   ├── superset-datasets.md # Metrike i grafikoni dashboarda Sales Overview
 │   └── technology.md        # Odabir alata i upravljanje verzijama
 ├── .env.example             # Primjer konfiguracije bez stvarnih lozinki
 ├── dbt_project.yml          # Konfiguracija dbt Core projekta
@@ -69,8 +70,10 @@ EP2627-Tim5/
 ├── superset/
 │   ├── Dockerfile           # Superset slika sa PostgreSQL driverom
 │   ├── configure_reporting_database.py # Registracija PostgreSQL konekcije
+│   ├── configure_sales_datasets.py # Registracija datasetova i KPI metrika
 │   ├── configure_sales_dashboard.py # Dashboard, grafikoni i interaktivni filteri
-│   ├── superset_config.py   # Superset metadata baza i tajni ključ
+│   ├── docker_config.py     # Postavke Superseta iz varijabli okruženja
+│   ├── superset_api.py      # Zajednički REST klijent za konfiguraciju
 │   ├── superset-init.sh     # Inicijalizacija Superseta
 │   ├── dashboards/          # Budući izvozi dashboarda
 │   └── datasets/            # Buduće definicije skupova za izvještavanje
@@ -159,6 +162,12 @@ Superset je dostupan na `http://localhost:8088`. Za prijavu koristiti
 `SUPERSET_ADMIN_USERNAME` i `SUPERSET_ADMIN_PASSWORD` iz `.env`. PostgreSQL
 konekcija se registruje automatski; dbt tabele će biti dostupne nakon što se
 izgrade u šemi navedenoj u `DBT_SCHEMA`.
+
+Nakon izgradnje dbt modela pokrenuti `docker compose up --build superset-configure`.
+Na dashboardu [Sales Overview](http://localhost:8088/superset/dashboard/sales-overview/)
+filteri datuma i kategorije ažuriraju četiri KPI kartice i šest grafikona.
+[Upute za provjeru](docs/superset-datasets.md#5-testiranje) sadrže očekivane
+vrijednosti za testni skup.
 
 Za logove Superseta koristiti `docker compose logs -f superset`. Naredba
 `docker compose down -v` briše i PostgreSQL podatke i Superset metapodatke.
