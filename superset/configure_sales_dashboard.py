@@ -1,181 +1,112 @@
 import json
-import os
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import uuid
 
+from configure_sales_datasets import get_existing_datasets
+from superset_api import SCHEMA_NAME, SupersetAPI
 
-SUPERSET_URL = os.environ.get("SUPERSET_URL", "http://localhost:8088")
-DATABASE_NAME = "Sales Reporting PostgreSQL"
-SCHEMA_NAME = os.environ.get("DBT_SCHEMA", "dbt_dev")
+
 DASHBOARD_TITLE = "Sales Overview"
 DASHBOARD_SLUG = "sales-overview"
+MONEY_FORMAT = ",.2f"
+INTEGER_FORMAT = ",.0f"
 
 
-CHARTS = (
-    {
-        "name": "Total Revenue",
+def kpi_card(name, metric, unit):
+    return {
+        "name": name,
         "viz_type": "big_number_total",
         "params": {
-            "metric": "dashboard_revenue",
-            "subheader": "BAM",
-            "y_axis_format": "SMART_NUMBER",
-            "time_range": "No filter",
+            "metric": metric,
+            "subtitle": unit,
+            "header_font_size": 0.5,
+            "subtitle_font_size": 0.2,
+            "y_axis_format": MONEY_FORMAT if unit == "BAM" else INTEGER_FORMAT,
         },
-    },
-    {
-        "name": "Completed Orders",
-        "viz_type": "big_number_total",
-        "params": {
-            "metric": "dashboard_completed_orders",
-            "subheader": "completed orders",
-            "y_axis_format": "SMART_NUMBER",
-            "time_range": "No filter",
-        },
-    },
-    {
-        "name": "Units Sold",
-        "viz_type": "big_number_total",
-        "params": {
-            "metric": "dashboard_sold_quantity",
-            "subheader": "units",
-            "y_axis_format": "SMART_NUMBER",
-            "time_range": "No filter",
-        },
-    },
-    {
-        "name": "Sales Revenue",
-        "viz_type": "echarts_timeseries_line",
+    }
+
+
+def sales_trend(name, metric, axis_title, grain="P1M"):
+    monthly = grain == "P1M"
+    average = metric == "dashboard_average_order_value"
+    orders = metric == "dashboard_completed_orders"
+    return {
+        "name": name,
+        "viz_type": "echarts_timeseries_bar" if orders else "echarts_timeseries_line",
         "params": {
             "x_axis": "full_date",
-            "time_grain_sqla": "P1D",
-            "time_range": "No filter",
-            "metrics": ["dashboard_revenue"],
+            "time_grain_sqla": grain,
+            "metrics": [metric],
+            "groupby": [],
             "row_limit": 10000,
-            "show_legend": True,
+            "show_legend": False,
             "rich_tooltip": True,
-            "y_axis_format": "SMART_NUMBER",
+            "markerEnabled": monthly and not orders,
+            "x_axis_time_format": "%b %Y" if monthly else "smart_date",
+            "tooltipTimeFormat": "%b %Y" if monthly else "%d %b %Y",
+            "y_axis_format": "SMART_NUMBER" if orders else INTEGER_FORMAT,
+            "tooltipValuesFormat": INTEGER_FORMAT if orders else MONEY_FORMAT,
+            "y_axis_title": axis_title,
+            "y_axis_title_margin": 50,
+            # Use month starts to match DATE_TRUNC. A missing average is undefined.
+            "resample_rule": "MS" if monthly else "1D",
+            "resample_method": "asfreq" if average else "zerofill",
         },
-    },
-    {
-        "name": "Revenue by Category",
-        "viz_type": "echarts_bar",
+    }
+
+
+def revenue_breakdown(name, dimension, limit):
+    return {
+        "name": name,
+        "viz_type": "echarts_timeseries_bar",
         "params": {
-            "groupby": ["category"],
+            "x_axis": dimension,
+            "groupby": [],
             "metrics": ["dashboard_revenue"],
-            "row_limit": 100,
+            "row_limit": limit,
             "sort_by_metric": True,
             "order_desc": True,
-            "y_axis_format": "SMART_NUMBER",
+            "x_axis_sort": "dashboard_revenue",
+            "x_axis_sort_asc": True,
+            "orientation": "horizontal",
+            "show_legend": False,
+            "y_axis_format": INTEGER_FORMAT,
+            "tooltipValuesFormat": MONEY_FORMAT,
+            "y_axis_title": "BAM",
         },
-    },
-    {
-        "name": "Top Products by Revenue",
-        "viz_type": "echarts_bar",
-        "params": {
-            "groupby": ["product_name"],
-            "metrics": ["dashboard_revenue"],
-            "row_limit": 10,
-            "sort_by_metric": True,
-            "order_desc": True,
-            "y_axis_format": "SMART_NUMBER",
-        },
-    },
+    }
+
+
+CHART_ROWS = (
+    (
+        kpi_card("Total Revenue", "dashboard_revenue", "BAM"),
+        kpi_card("Completed Orders", "dashboard_completed_orders", "orders"),
+        kpi_card("Average Order Value", "dashboard_average_order_value", "BAM"),
+        kpi_card("Units Sold", "dashboard_sold_quantity", "units"),
+    ),
+    (
+        sales_trend("Monthly Revenue", "dashboard_revenue", "BAM"),
+        sales_trend("Monthly Completed Orders", "dashboard_completed_orders", "Orders"),
+    ),
+    (
+        sales_trend("Monthly Average Order Value", "dashboard_average_order_value", "BAM"),
+        sales_trend("Sales Revenue", "dashboard_revenue", "Daily revenue (BAM)", "P1D"),
+    ),
+    (
+        revenue_breakdown("Revenue by Category", "category", 100),
+        revenue_breakdown("Top Products by Revenue", "product_name", 10),
+    ),
 )
+CHARTS = tuple(chart for row in CHART_ROWS for chart in row)
 
 
-def request_json(method, endpoint, payload=None, token=None):
-    headers = {"Content-Type": "application/json"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    data = None
-    if payload is not None:
-        data = json.dumps(payload).encode("utf-8")
-
-    request = urllib.request.Request(
-        f"{SUPERSET_URL}{endpoint}",
-        data=data,
-        headers=headers,
-        method=method,
-    )
-
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        details = error.read().decode("utf-8")
+def get_dataset_id(api):
+    datasets = get_existing_datasets(api, api.get_database_id())
+    if "sales_dashboard" not in datasets:
         raise RuntimeError(
-            f"{method} {endpoint} failed: {error.code} - {details}"
-        ) from error
-
-
-def get_access_token():
-    for attempt in range(30):
-        try:
-            response = request_json(
-                "POST",
-                "/api/v1/security/login",
-                {
-                    "username": os.environ["SUPERSET_ADMIN_USERNAME"],
-                    "password": os.environ["SUPERSET_ADMIN_PASSWORD"],
-                    "provider": "db",
-                    "refresh": True,
-                },
-            )
-            return response["access_token"]
-        except (urllib.error.URLError, RuntimeError):
-            if attempt == 29:
-                raise
-            time.sleep(2)
-
-
-def get_all_records(endpoint, token):
-    records = []
-    page = 0
-
-    while True:
-        query = urllib.parse.urlencode({"q": f"(page:{page},page_size:100)"})
-        response = request_json(
-            "GET",
-            f"{endpoint}?{query}",
-            token=token,
+            f"Dataset not found: {SCHEMA_NAME}.sales_dashboard; "
+            "build dbt models before configuring Superset"
         )
-        records.extend(response["result"])
-        if len(records) >= response["count"]:
-            return records
-        page += 1
-
-
-def get_dataset_id(token):
-    databases = get_all_records("/api/v1/database/", token)
-    database_id = next(
-        (
-            database["id"]
-            for database in databases
-            if database["database_name"] == DATABASE_NAME
-        ),
-        None,
-    )
-    if database_id is None:
-        raise RuntimeError(f"Database connection not found: {DATABASE_NAME}")
-
-    datasets = get_all_records("/api/v1/dataset/", token)
-    for dataset in datasets:
-        database = dataset.get("database", {})
-        if (
-            dataset.get("schema") == SCHEMA_NAME
-            and dataset.get("table_name") == "sales_dashboard"
-            and database.get("id") == database_id
-        ):
-            return dataset["id"]
-
-    raise RuntimeError(
-        "Dataset not found: "
-        f"{SCHEMA_NAME}.sales_dashboard; build dbt models before configuring Superset"
-    )
+    return datasets["sales_dashboard"]
 
 
 def chart_params(configuration, dataset_id):
@@ -184,14 +115,24 @@ def chart_params(configuration, dataset_id):
         {
             "datasource": f"{dataset_id}__table",
             "viz_type": configuration["viz_type"],
-            "adhoc_filters": [],
+            "granularity_sqla": "full_date",
+            "time_range": "No filter",
+            "adhoc_filters": [
+                {
+                    "clause": "WHERE",
+                    "expressionType": "SIMPLE",
+                    "subject": "full_date",
+                    "operator": "TEMPORAL_RANGE",
+                    "comparator": "No filter",
+                },
+            ],
         }
     )
     return json.dumps(params)
 
 
-def configure_charts(token, dataset_id):
-    existing_charts = get_all_records("/api/v1/chart/", token)
+def configure_charts(api, dataset_id):
+    existing_charts = api.get_all_records("/api/v1/chart/")
     charts_by_name = {
         chart["slice_name"]: chart
         for chart in existing_charts
@@ -199,7 +140,7 @@ def configure_charts(token, dataset_id):
         and chart.get("datasource_type") == "table"
     }
 
-    configured = []
+    configured = {}
     for configuration in CHARTS:
         name = configuration["name"]
         payload = {
@@ -212,28 +153,31 @@ def configure_charts(token, dataset_id):
         existing = charts_by_name.get(name)
         if existing:
             chart_id = existing["id"]
-            request_json(
+            api.request(
                 "PUT",
                 f"/api/v1/chart/{chart_id}",
                 payload,
-                token,
             )
         else:
-            response = request_json(
+            response = api.request(
                 "POST",
                 "/api/v1/chart/",
                 payload,
-                token,
             )
             chart_id = response["id"]
-        configured.append(chart_id)
+        configured[name] = chart_id
 
     return configured
 
 
 def dashboard_layout(chart_ids):
-    rows = (chart_ids[0:3], chart_ids[3:4], chart_ids[4:6])
     layout = {
+        "DASHBOARD_VERSION_KEY": "v2",
+        "HEADER_ID": {
+            "id": "HEADER_ID",
+            "type": "HEADER",
+            "meta": {"text": DASHBOARD_TITLE},
+        },
         "ROOT_ID": {
             "id": "ROOT_ID",
             "type": "ROOT",
@@ -249,9 +193,8 @@ def dashboard_layout(chart_ids):
             "meta": {},
         },
     }
-    widths = (4, 12, 6)
 
-    for row_index, chart_row in enumerate(rows):
+    for row_index, chart_row in enumerate(CHART_ROWS):
         row_id = f"ROW-{row_index + 1}"
         layout["GRID_ID"]["children"].append(row_id)
         layout[row_id] = {
@@ -261,8 +204,8 @@ def dashboard_layout(chart_ids):
             "parents": ["ROOT_ID", "GRID_ID"],
             "meta": {"background": "BACKGROUND_TRANSPARENT"},
         }
-        width = widths[row_index]
-        for chart_id in chart_row:
+        for chart in chart_row:
+            chart_id = chart_ids[chart["name"]]
             component_id = f"CHART-{chart_id}"
             layout[row_id]["children"].append(component_id)
             layout[component_id] = {
@@ -272,8 +215,9 @@ def dashboard_layout(chart_ids):
                 "parents": ["ROOT_ID", "GRID_ID", row_id],
                 "meta": {
                     "chartId": chart_id,
-                    "width": width,
-                    "height": 50,
+                    "sliceName": chart["name"],
+                    "width": 12 // len(chart_row),
+                    "height": 18 if chart["viz_type"] == "big_number_total" else 40,
                 },
             }
     return layout
@@ -289,7 +233,7 @@ def native_filters(dataset_id):
     filters = [
         {
             "id": date_filter_id,
-            "controlValues": {"enableEmptyFilter": True},
+            "controlValues": {"enableEmptyFilter": False},
             "name": "Date range",
             "filterType": "filter_time",
             "targets": [
@@ -307,7 +251,7 @@ def native_filters(dataset_id):
         {
             "id": category_filter_id,
             "controlValues": {
-                "enableEmptyFilter": True,
+                "enableEmptyFilter": False,
                 "defaultToFirstItem": False,
                 "multiSelect": True,
                 "searchAllOptions": False,
@@ -331,8 +275,8 @@ def native_filters(dataset_id):
     return filters
 
 
-def configure_dashboard(token, dataset_id, chart_ids):
-    dashboards = get_all_records("/api/v1/dashboard/", token)
+def configure_dashboard(api, dataset_id, chart_ids):
+    dashboards = api.get_all_records("/api/v1/dashboard/")
     dashboard = next(
         (
             item
@@ -342,53 +286,40 @@ def configure_dashboard(token, dataset_id, chart_ids):
         ),
         None,
     )
-    position_json = json.dumps(dashboard_layout(chart_ids))
-    json_metadata = json.dumps(
-        {
-            "timed_refresh_immune_slices": [],
-            "filter_scopes": {},
-            "expanded_slices": {},
-            "refresh_frequency": 0,
-            "default_filters": "{}",
-            "color_scheme": "supersetColors",
-            "label_colors": {},
-            "shared_label_colors": {},
-            "chart_configuration": {},
-            "native_filter_configuration": native_filters(dataset_id),
-        }
-    )
-    payload = {
-        "dashboard_title": DASHBOARD_TITLE,
-        "slug": DASHBOARD_SLUG,
-        "published": True,
-        "position_json": position_json,
-        "json_metadata": json_metadata,
-    }
-
+    identity = {"dashboard_title": DASHBOARD_TITLE, "slug": DASHBOARD_SLUG}
     if dashboard is None:
-        response = request_json(
-            "POST",
-            "/api/v1/dashboard/",
-            payload,
-            token,
-        )
-        dashboard_id = response["id"]
-    else:
-        dashboard_id = dashboard["id"]
-        request_json(
-            "PUT",
-            f"/api/v1/dashboard/{dashboard_id}",
-            payload,
-            token,
-        )
+        dashboard = api.request("POST", "/api/v1/dashboard/", identity)
+
+    # Superset links charts to a dashboard from json_metadata.positions on PUT.
+    layout = dashboard_layout(chart_ids)
+    metadata = {
+        "positions": layout,
+        "color_scheme": "supersetColors",
+        "label_colors": {
+            "dashboard_revenue": "#146C94",
+            "dashboard_completed_orders": "#087F70",
+            "dashboard_average_order_value": "#8057AD",
+        },
+        "native_filter_configuration": native_filters(dataset_id),
+    }
+    api.request(
+        "PUT",
+        f"/api/v1/dashboard/{dashboard['id']}",
+        {
+            **identity,
+            "published": True,
+            "position_json": json.dumps(layout),
+            "json_metadata": json.dumps(metadata),
+        },
+    )
     print(f"Configured dashboard: {DASHBOARD_TITLE}")
 
 
 def main():
-    token = get_access_token()
-    dataset_id = get_dataset_id(token)
-    chart_ids = configure_charts(token, dataset_id)
-    configure_dashboard(token, dataset_id, chart_ids)
+    api = SupersetAPI()
+    dataset_id = get_dataset_id(api)
+    chart_ids = configure_charts(api, dataset_id)
+    configure_dashboard(api, dataset_id, chart_ids)
     print("Sales dashboard configured successfully.")
 
 

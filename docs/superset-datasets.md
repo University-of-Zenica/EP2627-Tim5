@@ -57,40 +57,73 @@ Vremenska kolona datasetova je `month_start`.
 
 ### 3.5. Interaktivni dashboard
 
-Servis `superset-configure` automatski kreira i ažurira objavljeni dashboard
-**Sales Overview** sa tri KPI kartice, dnevnim trendom prihoda, prihodom po
-kategoriji i deset proizvoda s najvećim prihodom. Filteri **Date range** i
-**Product category** primjenjuju se na sve grafikone.
+Dashboard **Sales Overview** koristi dataset `sales_dashboard`. Svaki red
+predstavlja jednu stavku narudžbe. Filteri **Date range** i **Product category**
+ograničavaju stavke po datumu `full_date` i kategoriji `category` prije obračuna
+svih pokazatelja. Mogu se koristiti zasebno ili zajedno.
 
-Dataset `sales_dashboard` sadrži jedan red po stavci prodaje, datum narudžbe
-kao `full_date` i kategoriju/naziv proizvoda iz dimenzije proizvoda. Prihod i
-količine uključuju samo završene narudžbe; KPI broja narudžbi broji jedinstvene
-završene narudžbe.
+| KPI kartica | Metrika | Obračun za odabrane stavke |
+| --- | --- | --- |
+| Total Revenue | `dashboard_revenue` | Zbir realizovanog prihoda nakon popusta u BAM |
+| Completed Orders | `dashboard_completed_orders` | Broj različitih `order_id` sa statusom `completed` |
+| Average Order Value | `dashboard_average_order_value` | Realizovani prihod podijeljen brojem završenih narudžbi |
+| Units Sold | `dashboard_sold_quantity` | Zbir količina iz završenih narudžbi |
+
+Prosjek se računa za cijeli odabrani period. Narudžba s više odabranih stavki
+broji se jednom. Ako je odabrana samo jedna kategorija, u prihod ulaze samo
+stavke iz te kategorije. Bez završenih narudžbi prosjek je `NULL`.
+
+**Monthly Revenue**, **Monthly Completed Orders** i **Monthly Average Order Value**
+grupišu iste metrike po kalendarskim mjesecima. **Sales Revenue** prikazuje
+dnevni prihod. Između prvog i posljednjeg datuma sa stavkama, prazni periodi
+imaju nulu za prihod i broj narudžbi, a linija prosjeka se prekida.
+**Revenue by Category** i **Top Products by Revenue** prikazuju prihod
+po kategoriji i do deset proizvoda s najvećim prihodom.
+
+![Sales Overview s testnim podacima bez filtera](sales-overview.png)
 
 ## 4. Automatska konfiguracija
 
-Docker servis `superset-configure` izvršava dvije skripte:
+Docker servis `superset-configure` izvršava tri skripte redom.
 
 1. `configure_reporting_database.py` — konfiguracija konekcije prema PostgreSQL bazi.
 2. `configure_sales_datasets.py` — kreiranje i konfiguracija prodajnih datasetova i metrika.
 3. `configure_sales_dashboard.py` — kreiranje i ažuriranje grafikona, filtera i dashboarda.
 
-Skripta provjerava postojeće datasetove prema nazivu baze, shemi i nazivu SQL modela. Podržano je ponovno izvršavanje bez namjernog kreiranja duplikata.
+Pri ponovnom pokretanju servis ažurira postojeće grafikone prema nazivu i
+datasetu te ponovo postavlja raspored i filtere dashboarda.
 
 Prije pokretanja treba izgraditi dbt modele u `DBT_SCHEMA`, uključujući
 `sales_dashboard`. Dashboard se otvara u Supersetu pod **Dashboards → Sales Overview**.
 
 ## 5. Testiranje
 
-Pokrenuti konfiguracijski servis:
+Lokalne provjere izračuna, rasporeda i filtera koriste standardnu Python biblioteku.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Za provjeru u Supersetu učitati [testne podatke](samples-data.md), izgraditi
+modele i pokrenuti konfiguracijski servis iz korijena projekta.
 
 ```bash
+dbt run --profiles-dir .
 docker compose up --build superset-configure
 ```
 
-Nakon uspješnog izvršavanja otvoriti Apache Superset i provjeriti datasetove u meniju **Data → Datasets** te dashboard **Sales Overview**.
+Otvoriti [Sales Overview](http://localhost:8088/superset/dashboard/sales-overview/).
+Nakon svake promjene odabrati **Apply filters** i provjeriti kartice i grafikone.
 
-Provjeriti metrike kroz opciju **Edit dataset → Metrics**.
+| Period | Kategorija | Prihod (BAM) | Narudžbe | Prosjek (BAM) | Jedinice |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Svi datumi | Sve | 8.590,00 | 11 | 780,91 | 44 |
+| Svi datumi | Electronics | 6.030,00 | 4 | 1.507,50 | 7 |
+| 2025. | Electronics | 1.850,00 | 2 | 925,00 | 2 |
+
+Za posljednji red početak je 1. 1. 2025. uključivo, a kraj 1. 1. 2026.
+isključivo. U aprilu 2025. postoji samo otkazana narudžba. Prihod i broj
+narudžbi za taj mjesec iznose nula, a prosjek nema vrijednost.
 
 ## 6. Ograničenja
 
